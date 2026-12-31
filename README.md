@@ -2,6 +2,10 @@
 
 CampaignGuard is a browser-only dashboard for marketing operators who need to review contact lists, catch data-quality issues before an email campaign, and export a clean segment-ready audience. It turns a CSV into a readiness score, a per-record issue list, and segment counts, while keeping contact data in browser memory.
 
+**[Open the live demo](https://niicholai.github.io/CampaignGuard/)** · **[Download the 1,000-record sample CSV](examples/campaignguard-synthetic-1000.csv)**
+
+![CampaignGuard dashboard showing 1,000 contacts, 800 eligible, 200 flagged, and 80% readiness](design/dashboard-screenshot.png)
+
 ## Features
 
 - Responsive dark dashboard with distinct initial, error, empty, and processed states.
@@ -62,6 +66,8 @@ not-an-email,Cy,no,construction
 ```
 
 The bundled `src/demo.csv` is also synthetic and demonstrates duplicate, invalid, missing-email, missing-name, and consent issues.
+
+To reproduce the screenshot, open the live demo, choose **Import CSV**, and select the [1,000-record synthetic sample](examples/campaignguard-synthetic-1000.csv). It produces **80% readiness**, with 800 eligible and 200 flagged records. The eligible segments contain 360 Bridge, 280 Rental, and 160 Construction contacts. The flagged rows include 25 duplicate pairs, 30 invalid email addresses, 30 missing first names, 60 negative consent values, and 30 missing or unknown consent values.
 
 ## Validation and segmentation rules
 
