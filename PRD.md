@@ -42,3 +42,29 @@ The CSV picker and bundled demo use the same processing path. A failed import cl
 ## Completion criteria
 
 The Vitest suite and production build pass. Browser checks cover the demo, an invalid import after a successful one, recovery with a valid file, export, the responsive layout, and serving the build at a GitHub Pages repository path. The README covers the business problem, features, architecture, usage, schema, validation rules, limitations, the AI-assisted workflow actually used, and possible future enhancements. Syntax validation does not verify deliverability, and the app relies on the source data for consent.
+
+## Portfolio demo enhancements
+
+These three milestones extend the review workflow while preserving the existing import contract, eligibility rules, dashboard totals, and full eligible CSV export. Processing and downloads remain browser-only. Search, pagination, and a configurable rule editor are outside this work.
+
+### M6 — Filter validation issues
+
+- Add an **Issue** selector with **All issues** and one option for each existing validation issue label. The default is **All issues**.
+- The table shows flagged records that contain the selected issue. Keep source order, source record numbers, and every issue label for each matching record. Each match appears once.
+- Show the number of matches out of all flagged records. Show a distinct no-matches message when a selected issue has zero results in a dataset that has other flags. Preserve the existing behavior for empty datasets and datasets with zero flagged records.
+- Reset the issue filter when starting a new import or loading the demo. Disable stale controls while a file is reading and after an import fails. The filter affects the issue table and the M7 report scope. Dataset-wide counts, segments, and eligible export use the full dataset.
+
+### M7 — Download a validation report
+
+- Add **Download validation report** to the issue panel. The report includes exactly the records matching the current issue filter, in source order, with one row per record. With **All issues** selected it includes every flagged record.
+- Use file name `campaignguard-validation-report.csv` and columns `record_number,email,issues` in that order. The `issues` field contains every issue label for the record, joined with ` | `. Exclude eligible records and extra source columns.
+- Reuse the eligible CSV's formula protection and Papa Parse quoting. Apply protection to every report field, including imported invalid email text. Keep the stored values unchanged.
+- Disable the report button during a pending import and whenever there are no matching records, including initial, failed, empty, and zero-flagged states. The existing eligible export remains independently available based on eligibility.
+
+### M8 — Export eligible contacts by loan interest and source
+
+- Add a campaign selection that requires a named loan interest (**Bridge**, **Rental**, or **Construction**) and can narrow it to one acquisition source. A contact matches when it is eligible and satisfies both selected criteria. The default source option is **All sources**, which includes records with blank or missing source values.
+- Use the optional, case-sensitive `source` header under the existing CSV header rules. Trim and compare source values case-insensitively. Offer one option per distinct nonblank normalized source among eligible contacts in the named loan segments. Use the first matching source spelling in input order for display. Offer **All sources** even when no source is available.
+- Show the current selection count and a clear zero-match state. Reset the loan selection and source to their defaults for a new dataset. Disable segment export while reading, after a failed import, before a loan interest is picked, or when there are no matches.
+- **Export segment CSV** downloads only the current selection, preserving source order and reusing the four-column eligible CSV format and formula protection. The standard **Export eligible CSV** still exports every eligible contact, and the original four segment counts continue to represent the whole eligible dataset.
+- Use the bundled demo to exercise the optional `source` field. The 1,000-record sample remains the reference for filter and report counts and also demonstrates selection with **All sources** when the header is absent.

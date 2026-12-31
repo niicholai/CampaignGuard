@@ -1,6 +1,6 @@
 # CampaignGuard implementation roadmap
 
-Budget approximately two hours. Complete one milestone per implementation turn.
+The original MVP was scoped to approximately two hours. Complete one milestone per implementation turn, including the portfolio demo enhancements below.
 
 ## Working agreement for DeepSeek
 
@@ -49,3 +49,21 @@ Run the complete test suite and production build. In a browser, import a valid s
 Write the README using the completion criteria in `PRD.md`. Include install, run, test, build, and GitHub Pages instructions and a minimal synthetic CSV example. Describe the AI-assisted workflow as it happened. Leave follow-up feature ideas in the README.
 
 **Gate** — Review the README steps against the project scripts and recorded checks. Reconcile the PRD acceptance criteria against the completed work and record any remaining gaps in `PROGRESS.md`.
+
+## M6 — Issue-specific filtering (45–60 minutes)
+
+Add the issue selector, matching count, and no-match state to the existing issue panel. Put the selection logic in a DOM-independent function that M7 can reuse. Test exact issue matching, a multi-issue record appearing once with every label, eligible records being excluded, source order, and zero matches.
+
+**Gate** — Run `npm test` and `npm run build`. Import `examples/campaignguard-synthetic-1000.csv` and verify 200 rows under All issues, 50 duplicate-email matches, 30 invalid-email matches, 30 missing-name matches, and 90 consent matches. Verify Missing email shows zero matches with the filtered empty state. Check that switching filters preserves dataset-wide metrics and that the next import resets to All issues.
+
+## M7 — Downloadable validation reports (1.5–2.5 hours)
+
+Wire a report download to the same selected rows as M6. Reuse existing CSV formula protection and add focused tests for column order, a multi-issue row, filter scope, source ordering, and raw invalid email values that begin with formula-triggering characters. Round-trip the report through Papa Parse. Keep the eligible download flow available separately.
+
+**Gate** — Run `npm test` and `npm run build`. In the browser, download the All issues report and the Duplicate email report from the 1,000-record sample. Verify they have 200 and 50 data rows, respectively, and that the eligible CSV still has 800. Check the button during a pending import, after a failed import, and with a zero-match filter.
+
+## M8 — Campaign selection by interest and source (2–4 hours)
+
+Add a small selection area to the eligible segments panel and keep its matching logic independent of the DOM. Test loan interest and source matching together, normalized source deduplication, an absent `source` column, zero matches, and exclusion of matching flagged records. Verify that both export paths use the existing serializer and that segment export preserves input order.
+
+**Gate** — Run `npm test` and `npm run build`. In the bundled demo select **Bridge** and **event**, then confirm the segment CSV has one eligible row. Select **Bridge** with **All sources** on the 1,000-record sample and confirm the segment CSV has 360 eligible rows while the full eligible export stays at 800. Check keyboard access and narrow-screen wrapping for all new controls. Update the README with the finished demo steps and record the final verification in `PROGRESS.md`.

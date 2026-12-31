@@ -93,11 +93,36 @@
           <div class="panels">
             <section class="panel issues-panel" aria-labelledby="issues-heading">
               <h2 id="issues-heading">Validation issues</h2>
+              <div class="issue-toolbar">
+                <label class="field-label" for="issue-filter">
+                  Issue
+                  <select id="issue-filter" disabled>
+                    <option value="all">All issues</option>
+                  </select>
+                </label>
+                <button
+                  id="download-report"
+                  class="button secondary"
+                  type="button"
+                  disabled
+                >
+                  Download validation report
+                </button>
+                <p
+                  id="issue-match-count"
+                  class="issue-match-count"
+                  role="status"
+                  aria-live="polite"
+                ></p>
+              </div>
               <p id="empty-dataset-message" class="muted-message" hidden>
                 The CSV contains no contact records.
               </p>
               <p id="no-issues-message" class="muted-message" hidden>
                 No validation issues found.
+              </p>
+              <p id="no-match-message" class="muted-message" hidden>
+                No flagged records match this issue.
               </p>
               <div
                 id="issues-table-wrap"
@@ -125,6 +150,43 @@
               <p id="export-unavailable-message" class="muted-message" hidden>
                 Export is unavailable because there are no eligible records.
               </p>
+              <div class="campaign-selection" aria-labelledby="campaign-selection-heading">
+                <h3 id="campaign-selection-heading">Campaign selection</h3>
+                <div class="campaign-controls">
+                  <label class="field-label" for="loan-interest">
+                    Loan interest
+                    <select id="loan-interest" disabled>
+                      <option value="">Select an interest</option>
+                      <option value="bridge">Bridge</option>
+                      <option value="rental">Rental</option>
+                      <option value="construction">Construction</option>
+                    </select>
+                  </label>
+                  <label class="field-label" for="source-filter">
+                    Source
+                    <select id="source-filter" disabled>
+                      <option value="">All sources</option>
+                    </select>
+                  </label>
+                  <button
+                    id="export-segment"
+                    class="button secondary"
+                    type="button"
+                    disabled
+                  >
+                    Export segment CSV
+                  </button>
+                </div>
+                <p
+                  id="campaign-match-count"
+                  class="campaign-match-count"
+                  role="status"
+                  aria-live="polite"
+                ></p>
+                <p id="campaign-zero-match" class="muted-message" hidden>
+                  No eligible contacts match this campaign selection.
+                </p>
+              </div>
             </section>
           </div>
         </div>

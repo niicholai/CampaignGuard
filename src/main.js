@@ -1,7 +1,17 @@
 import './style.css'
 import demoCsv from './demo.csv?raw'
 import { analyzeCsv } from './pipeline.js'
-import { serializeEligibleCsv } from './export.js'
+import { serializeEligibleCsv, serializeValidationReport } from './export.js'
+import {
+  ALL_ISSUES,
+  ISSUE_FILTER_OPTIONS,
+  filterFlaggedRecords,
+} from './filters.js'
+import {
+  ALL_SOURCES,
+  filterCampaignContacts,
+  getCampaignSources,
+} from './campaign.js'
 
 const SEGMENT_LABELS = [
   ['bridge', 'Bridge'],
@@ -18,17 +28,29 @@ const loadDemoButton = document.querySelector('#load-demo')
 const importButton = document.querySelector('#import-csv')
 const fileInput = document.querySelector('#csv-file')
 const exportButton = document.querySelector('#export-csv')
+const reportButton = document.querySelector('#download-report')
+const loanInterestSelect = document.querySelector('#loan-interest')
+const sourceFilterSelect = document.querySelector('#source-filter')
+const segmentExportButton = document.querySelector('#export-segment')
+const campaignMatchCount = document.querySelector('#campaign-match-count')
+const campaignZeroMatch = document.querySelector('#campaign-zero-match')
 const emptyDatasetMessage = document.querySelector('#empty-dataset-message')
 const noIssuesMessage = document.querySelector('#no-issues-message')
+const noMatchMessage = document.querySelector('#no-match-message')
 const issuesTableWrap = document.querySelector('#issues-table-wrap')
 const issuesBody = document.querySelector('#issues-body')
+const issueFilterSelect = document.querySelector('#issue-filter')
+const issueMatchCount = document.querySelector('#issue-match-count')
 const segmentsList = document.querySelector('#segments-list')
 const exportUnavailableMessage = document.querySelector(
   '#export-unavailable-message',
 )
 
 let currentAnalysis = null
+let currentCampaignRecords = []
+let currentMatchingRecords = []
 let importToken = 0
+let selectedIssueFilter = ALL_ISSUES
 
 function setStatus(message) {
   statusEl.textContent = message
@@ -41,12 +63,33 @@ function showError(message) {
   setStatus('Import failed.')
   dashboardEl.hidden = true
   initialStateEl.hidden = false
+  currentMatchingRecords = []
+  currentCampaignRecords = []
   exportButton.disabled = true
+  issueFilterSelect.disabled = true
+  reportButton.disabled = true
+  loanInterestSelect.disabled = true
+  sourceFilterSelect.disabled = true
+  segmentExportButton.disabled = true
+  campaignZeroMatch.hidden = true
 }
 
 function clearError() {
   errorEl.textContent = ''
   errorEl.hidden = true
+}
+
+for (const filterValue of ISSUE_FILTER_OPTIONS) {
+  if (filterValue === ALL_ISSUES) continue
+  const option = document.createElement('option')
+  option.value = filterValue
+  option.textContent = filterValue
+  issueFilterSelect.append(option)
+}
+
+function resetIssueFilter() {
+  selectedIssueFilter = ALL_ISSUES
+  issueFilterSelect.value = ALL_ISSUES
 }
 
 function renderSummary(metrics) {
@@ -69,15 +112,19 @@ function renderSummary(metrics) {
 function renderIssues(records, total) {
   issuesBody.replaceChildren()
   const flagged = records.filter((record) => !record.eligible)
+  const matching = filterFlaggedRecords(records, selectedIssueFilter)
+  currentMatchingRecords = matching
+  reportButton.disabled = issueFilterSelect.disabled || matching.length === 0
+  issueMatchCount.textContent = `${matching.length} of ${flagged.length} flagged records`
+  emptyDatasetMessage.hidden = true
+  noIssuesMessage.hidden = true
+  noMatchMessage.hidden = true
 
   if (total === 0) {
     emptyDatasetMessage.hidden = false
-    noIssuesMessage.hidden = true
     issuesTableWrap.hidden = true
     return
   }
-
-  emptyDatasetMessage.hidden = true
 
   if (flagged.length === 0) {
     noIssuesMessage.hidden = false
@@ -85,10 +132,15 @@ function renderIssues(records, total) {
     return
   }
 
-  noIssuesMessage.hidden = true
+  if (matching.length === 0) {
+    noMatchMessage.hidden = false
+    issuesTableWrap.hidden = true
+    return
+  }
+
   issuesTableWrap.hidden = false
 
-  for (const record of flagged) {
+  for (const record of matching) {
     const row = document.createElement('tr')
 
     const recordCell = document.createElement('td')
@@ -159,6 +211,64 @@ function renderSegments(segments, eligible) {
   exportUnavailableMessage.hidden = eligible > 0
 }
 
+function createOption(value, label) {
+  const option = document.createElement('option')
+  option.value = value
+  option.textContent = label
+  return option
+}
+
+function populateSourceOptions() {
+  const previous = sourceFilterSelect.value
+  const options = currentAnalysis
+    ? getCampaignSources(currentAnalysis.records)
+    : []
+  sourceFilterSelect.replaceChildren(
+    createOption(ALL_SOURCES, 'All sources'),
+  )
+  for (const option of options) {
+    sourceFilterSelect.append(createOption(option.value, option.label))
+  }
+  const keepPrevious = options.some((option) => option.value === previous)
+  sourceFilterSelect.value = keepPrevious ? previous : ALL_SOURCES
+}
+
+function updateCampaignSelection() {
+  if (!currentAnalysis) {
+    currentCampaignRecords = []
+    campaignMatchCount.textContent = ''
+    campaignZeroMatch.hidden = true
+    segmentExportButton.disabled = true
+    return
+  }
+
+  const loanInterest = loanInterestSelect.value
+  if (!loanInterest) {
+    currentCampaignRecords = []
+    campaignMatchCount.textContent =
+      'Select a loan interest to view matching eligible contacts.'
+    campaignZeroMatch.hidden = true
+    segmentExportButton.disabled = true
+    return
+  }
+
+  const matches = filterCampaignContacts(
+    currentAnalysis.records,
+    loanInterest,
+    sourceFilterSelect.value,
+  )
+  currentCampaignRecords = matches
+  campaignMatchCount.textContent =
+    matches.length === 1
+      ? '1 matching eligible contact'
+      : `${matches.length} matching eligible contacts`
+  campaignZeroMatch.hidden = matches.length !== 0
+  segmentExportButton.disabled =
+    loanInterestSelect.disabled ||
+    sourceFilterSelect.disabled ||
+    matches.length === 0
+}
+
 function showAnalysis(result, statusMessage) {
   currentAnalysis = result
   clearError()
@@ -166,9 +276,17 @@ function showAnalysis(result, statusMessage) {
   initialStateEl.hidden = true
   dashboardEl.hidden = false
 
+  resetIssueFilter()
+  issueFilterSelect.disabled = false
+  loanInterestSelect.value = ''
+  sourceFilterSelect.value = ALL_SOURCES
+  populateSourceOptions()
+  loanInterestSelect.disabled = false
+  sourceFilterSelect.disabled = false
   renderSummary(result.metrics)
   renderIssues(result.records, result.metrics.total)
   renderSegments(result.segments, result.metrics.eligible)
+  updateCampaignSelection()
   exportButton.disabled = result.metrics.eligible === 0
 }
 
@@ -184,6 +302,15 @@ function processText(text, statusMessage) {
 async function handleFile(file) {
   const token = (importToken += 1)
   exportButton.disabled = true
+  issueFilterSelect.disabled = true
+  reportButton.disabled = true
+  loanInterestSelect.disabled = true
+  sourceFilterSelect.disabled = true
+  segmentExportButton.disabled = true
+  resetIssueFilter()
+  if (currentAnalysis) {
+    renderIssues(currentAnalysis.records, currentAnalysis.metrics.total)
+  }
   setStatus(`Reading ${file.name}…`)
   try {
     const text = await file.text()
@@ -202,6 +329,20 @@ loadDemoButton.addEventListener('click', () => {
   processText(demoCsv, 'Demo dataset loaded.')
 })
 
+issueFilterSelect.addEventListener('change', () => {
+  selectedIssueFilter = issueFilterSelect.value
+  if (!currentAnalysis) return
+  renderIssues(currentAnalysis.records, currentAnalysis.metrics.total)
+})
+
+loanInterestSelect.addEventListener('change', () => {
+  updateCampaignSelection()
+})
+
+sourceFilterSelect.addEventListener('change', () => {
+  updateCampaignSelection()
+})
+
 importButton.addEventListener('click', () => {
   fileInput.click()
 })
@@ -212,16 +353,34 @@ fileInput.addEventListener('change', () => {
   if (file) handleFile(file)
 })
 
-exportButton.addEventListener('click', () => {
-  if (!currentAnalysis || currentAnalysis.metrics.eligible === 0) return
-  const csv = serializeEligibleCsv(currentAnalysis.records)
+function downloadCsv(csv, filename) {
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
-  link.download = 'campaignguard-eligible.csv'
+  link.download = filename
   document.body.append(link)
   link.click()
   link.remove()
   URL.revokeObjectURL(url)
+}
+
+exportButton.addEventListener('click', () => {
+  if (!currentAnalysis || currentAnalysis.metrics.eligible === 0) return
+  const csv = serializeEligibleCsv(currentAnalysis.records)
+  downloadCsv(csv, 'campaignguard-eligible.csv')
+})
+
+reportButton.addEventListener('click', () => {
+  if (reportButton.disabled || currentMatchingRecords.length === 0) return
+  const csv = serializeValidationReport(currentMatchingRecords)
+  downloadCsv(csv, 'campaignguard-validation-report.csv')
+})
+
+segmentExportButton.addEventListener('click', () => {
+  if (segmentExportButton.disabled || currentCampaignRecords.length === 0) {
+    return
+  }
+  const csv = serializeEligibleCsv(currentCampaignRecords)
+  downloadCsv(csv, 'campaignguard-segment.csv')
 })

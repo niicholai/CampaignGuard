@@ -46,3 +46,10 @@ Use semantic headings, buttons, and table headers. Give the file picker a visibl
 - Compare the desktop dashboard with the reference using the demo data. Verify action order, card hierarchy, table layout, segment counts, and chart scales.
 - Check the initial, error, empty, and successful states, including zero eligible records and zero flagged records.
 - Check at a narrow mobile viewport and with a long synthetic email. Verify no page overflow, usable controls, readable issue labels, and keyboard access with visible focus.
+
+## Portfolio demo controls
+
+- In **Validation issues**, place a labeled native **Issue** select above the table. Show a result count such as “50 of 200 flagged records.” Place **Download validation report** beside the filter or on the next line when space is tight.
+- Keep the issue panel and its filter available when a filter returns zero matches. Replace the rows with “No flagged records match this issue.” Announce the updated match count through a polite status region.
+- Below the existing counts in **Eligible segments**, add a **Campaign selection** area with labeled native selects for **Loan interest** and **Source**, a visible count, and **Export segment CSV**. Default the selects to **Select an interest** and **All sources**. Keep the existing full eligible export in the dashboard header.
+- Use the existing panel palette, native keyboard behavior, and focus styles. Let controls wrap above the table scroll area. Use distinct, descriptive download labels and leave a visible explanation when a chosen campaign has zero matches.

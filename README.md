@@ -11,7 +11,9 @@ CampaignGuard is a browser-only dashboard for marketing operators who need to re
 - Responsive dark dashboard with distinct initial, error, empty, and processed states.
 - CSV import with schema checks and actionable diagnostics, including record numbers.
 - Deterministic validation for email syntax, duplicate emails, first names, and marketing consent.
+- Issue-specific filtering with match counts, a no-match state, and downloadable validation reports.
 - Eligibility and readiness metrics plus eligible-only segment counts for Bridge, Rental, Construction, and Unsegmented.
+- Campaign selection by loan interest and optional acquisition source with segment CSV export.
 - Safe eligible-contact CSV export with formula-injection protection.
 - Bundled synthetic demo dataset that exercises the validation rules and all named segments.
 - No network requests during import or export; runtime assets are bundled locally.
@@ -25,7 +27,9 @@ The data layer is independent of the DOM:
 | `src/csv.js` | Papa Parse import, BOM/header handling, schema and field-count validation, empty-line handling, record numbering. |
 | `src/validation.js` | Record issue detection, eligibility, and readiness metrics. |
 | `src/segments.js` | Eligible-only segmentation into `bridge`, `rental`, `construction`, and `unsegmented`. |
-| `src/export.js` | Four-column export, source-order filtering, formula protection, Papa Parse serialization. |
+| `src/filters.js` | DOM-independent issue filter selection for the issue table and validation report. |
+| `src/campaign.js` | DOM-independent loan-interest and source matching plus source option derivation. |
+| `src/export.js` | Four-column eligible export, scoped segment export, validation report export, formula protection, and Papa Parse serialization. |
 | `src/pipeline.js` | `analyzeCsv` composes parsing, validation, metrics, and segments. |
 | `src/main.js` | Dashboard state, file/demo wiring, DOM rendering with `textContent`, and download handling. |
 | `src/style.css` | Responsive layout and the DESIGN.md color tokens. |
@@ -51,6 +55,13 @@ npm test        # run the Vitest suite once
 npm run build   # create the static production build in dist/
 npm run preview # preview the production build locally
 ```
+
+### Demo workflow
+
+1. Select **Load demo** to load the bundled synthetic dataset.
+2. In **Validation issues**, choose an **Issue** filter to narrow the table, or leave **All issues** selected. Use **Download validation report** to export the matching flagged rows as `campaignguard-validation-report.csv`.
+3. In **Eligible segments → Campaign selection**, choose **Bridge** and source **event**. The selection shows one matching eligible contact; **Export segment CSV** downloads `campaignguard-segment.csv` with that one row.
+4. With `examples/campaignguard-synthetic-1000.csv`, choosing **Bridge** with **All sources** shows 360 matching eligible contacts and exports 360 segment rows, while **Export eligible CSV** continues to export all 800 eligible rows.
 
 ## CSV schema and example
 
@@ -81,6 +92,8 @@ To reproduce the screenshot, open the live demo, choose **Import CSV**, and sele
 ## Export rules
 
 Export is enabled only when eligible records exist. The export contains eligible records in source order with exactly `email`, `first_name`, `marketing_consent`, and `loan_interest`, in that order. At export time, a single quote is prefixed to any field starting with a tab, carriage return, or line feed, or whose first non-whitespace character is `=`, `+`, `-`, or `@`. Papa Parse handles CSV quoting. Stored field values remain unchanged.
+
+The validation report exports exactly the flagged records shown by the active issue filter in source order with `record_number,email,issues`; issue labels are joined with ` | `. **Export segment CSV** downloads the eligible contacts matching the selected loan interest and source using the same four-column format. Full eligible export, dataset totals, segment counts, and readiness always reflect the complete dataset.
 
 ## Privacy
 

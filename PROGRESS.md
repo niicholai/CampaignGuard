@@ -1,6 +1,6 @@
 # CampaignGuard progress
 
-All milestones are complete.
+All planned milestones (M1–M8) are complete.
 
 | Milestone | Status | Evidence |
 | --- | --- | --- |
@@ -9,6 +9,9 @@ All milestones are complete.
 | M3 — Dashboard | Done | Dashboard wired to the data pipeline; tests, build, desktop, state, export, and mobile browser checks passed. |
 | M4 — Verification | Done | 26 tests, production build, browser recovery/export/network/mobile checks, and subpath build serving verified. |
 | M5 — README and handoff | Done | README covers the PRD completion criteria; all milestone gates and final acceptance review are recorded. |
+| M6 — Issue-specific filtering | Done | DOM-independent filter module, tests, build, and 1,000-record browser match-count checks passed. |
+| M7 — Downloadable validation reports | Done | Report serialization, UI wiring, tests, build, and 1,000-record browser download checks passed. |
+| M8 — Campaign selection by interest and source | Done | 39 tests, build, release-fix browser checks, mobile/keyboard checks, and README demo steps completed. |
 
 ## M1 — Scaffold (Done)
 
@@ -138,13 +141,98 @@ All milestones are complete.
 - README covers the business problem, features, architecture, usage, schema, validation rules, limitations, AI-assisted workflow, and future enhancements as required by `PRD.md`.
 - Remaining gaps in MVP scope: none recorded. The local repository-subpath serving test passed. Live GitHub Pages deployment is outside the completed work.
 
-## Final status
+## MVP closeout
 
 All milestones M1–M5 are Done. No open blockers.
 
+## M6 — Issue-specific filtering (Done)
+
+### Changes
+
+- Added `src/filters.js` with `ALL_ISSUES`, issue option labels, and DOM-independent `filterFlaggedRecords` for reuse by M7.
+- Added the labeled **Issue** select, polite match-count status, and `No flagged records match this issue.` state to the validation issues panel.
+- Reset the filter on new imports/demo loads, disabled it while reading and after failures, and kept metrics, segments, and eligible export dataset-wide.
+- Added `test/filters.test.js` covering all-issues results, exact matching, multi-issue records appearing once with all labels, eligible exclusion, source order, and zero matches.
+
+### Checks run
+
+- `npm test` — passed: 5 files, 31 tests.
+- `npm run build` — passed.
+- Handoff review — independently confirmed all 31 tests and the production build with the local binaries and `--configLoader runner`.
+- Browser (Orca built-in browser at `http://localhost:5173/`) with `examples/campaignguard-synthetic-1000.csv`:
+  - Dataset totals stayed 1000 total / 800 eligible / 200 flagged / 80% across filter changes.
+  - `All issues`: 200 of 200 flagged records.
+  - `Duplicate email`: 50 of 200 flagged records.
+  - `Invalid email`: 30 of 200 flagged records.
+  - `Missing first name`: 30 of 200 flagged records.
+  - `Marketing consent not confirmed`: 90 of 200 flagged records.
+  - `Missing email`: 0 of 200 flagged records, with the table hidden and the no-match message shown.
+  - Selecting **Load demo** after filtering reset the selector to **All issues** and showed 6 of 6 flagged records.
+
+## M7 — Downloadable validation reports (Done)
+
+### Changes
+
+- Added `REPORT_COLUMNS` and DOM-independent `serializeValidationReport` in `src/export.js`, reusing `protectFormulaValue` and Papa Parse serialization.
+- Added the **Download validation report** button to the issue toolbar, reusing M6 matching records as the report scope.
+- Report download uses `campaignguard-validation-report.csv`, contains `record_number,email,issues` in that order, joins issue labels with ` | `, and protects every report field.
+- Disabled the report button during pending imports, after errors, and whenever the active filter has no matches; eligible export remains independent.
+- Added `test/report.test.js` covering filter scope, source order, multi-issue rows, raw invalid email protection, and stored-value preservation.
+
+### Checks run
+
+- `npm test` — passed: 6 files, 34 tests.
+- `npm run build` — passed.
+- Handoff review — independently confirmed all 34 tests and the production build with `--configLoader runner`. Round-tripped the sample downloads through Papa Parse and verified the report headers, source order, and row counts of 200, 50, and 800 for All issues, Duplicate email, and eligible export respectively.
+- Browser (Orca built-in browser at `http://localhost:5173/`) with `examples/campaignguard-synthetic-1000.csv`:
+  - **All issues** report downloaded with header `record_number,email,issues` and 200 data rows.
+  - **Duplicate email** report downloaded with header `record_number,email,issues` and 50 data rows.
+  - **Export eligible CSV** still downloaded 800 data rows with the four eligible columns.
+  - **Download validation report** was disabled with form status `0 of 200 flagged records` under the zero-match **Missing email** filter.
+  - During a paused 5-second read, report and filter controls were disabled while status showed `Reading cg-zero-flagged.csv…`.
+  - After uploading a malformed CSV, report and filter controls were disabled with status `Import failed.`.
+
+## M8 — Campaign selection by interest and source (Done)
+
+### Changes
+
+- Added DOM-independent `src/campaign.js` with `filterCampaignContacts`, `getCampaignSources`, `normalizeLoanInterest`, and `ALL_SOURCES`.
+- Added **Campaign selection** controls to **Eligible segments**: **Loan interest**, **Source**, match count, zero-match message, and **Export segment CSV**.
+- Source options are derived from eligible contacts across all named loan segments, deduplicated case-insensitively, and labeled using the first input spelling; **All sources** uses a dedicated empty option value separate from imported values and includes blank/missing source values.
+- Segment export reuses `serializeEligibleCsv`; the header export, dataset totals, readiness, and segment counts remain independent of the campaign selection.
+- Added `test/campaign.test.js` covering combined matching, source normalization, blank/missing sources, absent `source` header, first-spelling deduplication, eligible-only exclusion, and zero matches.
+- Updated the README architecture, export rules, and demo workflow steps.
+
+### Checks run
+
+- `npm test` — passed: 7 files, 38 tests.
+- `npm run build` — passed.
+- Handoff review — independently confirmed all 38 tests and the production build with `--configLoader runner`.
+- Release fixes — `npm test` passed: 7 files, 39 tests; `npm run build` passed. Added regressions for literal source `All`, cross-segment source options, and zero matches when the selected source belongs to another loan segment.
+- Release review — independently reran all 39 tests and the production build with `--configLoader runner`. Round-tripped the segment CSVs through Papa Parse to confirm literal `All`, wildcard, and zero-match behavior. Confirmed the 1,000-record sample still exports 360 Bridge contacts and 800 eligible contacts overall.
+- Browser (Orca built-in browser at `http://localhost:5173/`) with a synthetic fixture containing `All`, `Event`, a blank source, and `Referral`:
+  - **Bridge** + literal source **All** showed `2 matching eligible contacts`; `campaignguard-segment.csv` contained exactly the two `All` rows and excluded the blank/Event rows.
+  - Source options listed distinct eligible named-segment sources (`All`, `Event`, `Referral`) from the full dataset.
+- Browser with the bundled demo:
+  - Source options included `referral` and `event`, with `referral` available only from the Rental segment.
+  - Selecting **Bridge** + **referral** showed `0 matching eligible contacts`, displayed `No eligible contacts match this campaign selection.`, and disabled **Export segment CSV**.
+  - Selecting **Bridge** + **event** still showed `1 matching eligible contact` with export enabled.
+  - Selected **Bridge** + **event**: exported `campaignguard-segment.csv` contained one row for `kenji.mori@example.test`.
+- Browser with `examples/campaignguard-synthetic-1000.csv`:
+  - Selected **Bridge** + **All sources**: showed `360 matching eligible contacts` and exported 360 segment rows.
+  - **Export eligible CSV** still exported 800 rows with the four eligible columns.
+  - For the sample without a `source` column, the source selector offered only **All sources**.
+- Mobile viewport (390x844): page had no horizontal overflow (`scrollWidth` 390 = `clientWidth` 390); campaign controls wrapped within the panel and stayed visible.
+- Keyboard focus reached **Loan interest** with its accessible label present; native selects and buttons retain standard keyboard behavior and visible focus styles.
+
+### Review findings (resolved)
+
+- The imported source value `All` previously collided with the **All sources** wildcard. **All sources** now uses a dedicated empty option value, so literal `All` filters only matching contacts; verified count and exported rows in tests and browser.
+- Source options now include distinct eligible sources across all named loan segments, excluding flagged and unsegmented records. Selecting a source available only in another segment shows zero matches and disables segment export; verified in tests and browser.
+
 ## Next action
 
-None — MVP implementation, verification, and documentation are complete.
+None — all planned milestones are complete and the M8 review findings are resolved.
 
 ## Update after each milestone
 
