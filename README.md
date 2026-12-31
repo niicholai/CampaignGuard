@@ -90,15 +90,9 @@ All contact processing happens in browser memory. Imports and exports make no ne
 
 ## GitHub Pages deployment
 
-The Vite config uses `base: './'`, so the static build uses relative asset paths and works from a repository subpath.
+In **Settings → Pages → Build and deployment**, set **Source** to **GitHub Actions**. The [Pages workflow](.github/workflows/deploy-pages.yml) runs on pushes to `main` and can also be run from the **Actions** tab. It installs locked dependencies, runs the tests, builds the app, and publishes `dist/`.
 
-```sh
-npm run build
-```
-
-Deploy the contents of `dist/` to GitHub Pages (for example, a `gh-pages` branch or a Pages workflow). The site should be served at `https://<user>.github.io/<repository>/`.
-
-Local verification served a copy of `dist/` at `http://127.0.0.1:4174/CampaignGuard/`. The page loaded its JavaScript and CSS from `/CampaignGuard/assets/`, and the demo dashboard worked. A live GitHub Pages deployment remains outside the completed work.
+The Vite config uses `base: './'` so deployed JavaScript and CSS load relative to the repository path. The published site is [niicholai.github.io/CampaignGuard](https://niicholai.github.io/CampaignGuard/).
 
 ## AI-assisted workflow actually used
 
