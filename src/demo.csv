@@ -1,0 +1,11 @@
+email,first_name,marketing_consent,loan_interest,source
+ava.patel@example.test,Ava,yes, Bridge ,newsletter
+ben.carter@example.test,Ben, YES ,rental,referral
+carol.singh@example.test,Carol, yes ,construction,event
+devon.lee@example.test,Devon,yes,refinance,partner
+ava.patel@example.test , Ava ,yes,rental,newsletter
+kenji.mori@example.test,Kenji,yes,bridge,event
+not-an-email,Frank,no,bridge,event
+gina.rivera@example.test,,true,rental,newsletter
+hiro.tanaka@example.test,Hiro,,construction,referral
+,Ines,yes,bridge,event
