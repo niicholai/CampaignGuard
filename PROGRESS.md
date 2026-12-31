@@ -1,6 +1,6 @@
 # CampaignGuard progress
 
-All planned milestones (M1–M8) are complete.
+All planned milestones (M1–M9) are complete.
 
 | Milestone | Status | Evidence |
 | --- | --- | --- |
@@ -12,6 +12,7 @@ All planned milestones (M1–M8) are complete.
 | M6 — Issue-specific filtering | Done | DOM-independent filter module, tests, build, and 1,000-record browser match-count checks passed. |
 | M7 — Downloadable validation reports | Done | Report serialization, UI wiring, tests, build, and 1,000-record browser download checks passed. |
 | M8 — Campaign selection by interest and source | Done | 39 tests, build, release-fix browser checks, mobile/keyboard checks, and README demo steps completed. |
+| M9 — Validation search and pagination | Done | Search/pagination modules, 45 passing tests, build, 1,000-record browser checks, report-scope verification, mobile/keyboard checks, and README updates completed. |
 
 ## M1 — Scaffold (Done)
 
@@ -230,9 +231,38 @@ All milestones M1–M5 are Done. No open blockers.
 - The imported source value `All` previously collided with the **All sources** wildcard. **All sources** now uses a dedicated empty option value, so literal `All` filters only matching contacts; verified count and exported rows in tests and browser.
 - Source options now include distinct eligible sources across all named loan segments, excluding flagged and unsegmented records. Selecting a source available only in another segment shows zero matches and disables segment export; verified in tests and browser.
 
+## M9 — Validation search and pagination (Done)
+
+### Changes
+
+- Extended `src/filters.js` with search: trimmed case-insensitive substrings of imported email or first name plus exact source record number matching, combined with the active issue filter and keeping full source order.
+- Added `src/pagination.js` with `PAGE_SIZE = 25` and `paginateRecords` for source-order page slicing and boundary metadata.
+- Added the labeled **Search flagged records** field, no-match wording `No flagged records match your filters or search.`, and **Previous/Next** pagination with `Page X of Y · Showing A–B of N matches.` status.
+- Search, issue filter, and page reset on fresh CSV/demo loads; search and navigation disable during pending reads and after errors; reports continue to receive the full matching set across all pages.
+- Added focused search and pagination tests, plus a report-across-pages test; updated README demo steps.
+
+### Checks run
+
+- `npm test` — passed: 8 files, 45 tests.
+- `npm run build` — passed.
+- Handoff review — independently confirmed all 45 tests and the production build with `--configLoader runner`. With the 1,000-record sample, independently verified that the duplicate filter has 25 visible rows on page two and 50 report rows, the example email search yields two report rows, and source record `6` yields one.
+- Browser (Orca built-in browser at `http://localhost:5173/`) with `examples/campaignguard-synthetic-1000.csv`:
+  - **All issues** showed `200 of 200 flagged records` across eight pages with `Page 1 of 8 · Showing 1–25 of 200 matches.` and 25 visible rows; Previous was disabled on page 1.
+  - **Duplicate email** showed `50 of 200 flagged records` across two pages with 25 rows per page; page 2 showed `Page 2 of 2 · Showing 26–50 of 50 matches.` and Next was disabled.
+  - Downloading the report from page 2 produced 50 data rows, confirming the report uses all matching rows across pages.
+  - With **Duplicate email** active, search `THEO.YOUNG.0813` showed `2 of 200 flagged records`, both duplicate-pair emails, one page hidden pagination, and a two-row validation report.
+  - Search `6` matched exactly source record 6 (one result).
+  - Search `zzzz-nothing` showed the no-match message, hid the table/pagination, and disabled report download.
+  - **Load demo** reset search to empty, issue filter to **All issues**, page state, and showed `6 of 6 flagged records` with pagination hidden.
+  - **Export eligible CSV** from the sample still produced 800 rows.
+  - Pending-import check: search and pagination buttons were disabled while status was `Reading cg-zero-flagged.csv…` and re-enabled after success.
+- Mobile viewport (390x844): no page horizontal overflow (`scrollWidth` 390 = `clientWidth` 390); search and pagination controls wrapped within the panel.
+- Keyboard focus reached **Search flagged records** and native controls remained keyboard accessible.
+- Changes left local for review (not committed).
+
 ## Next action
 
-None — all planned milestones are complete and the M8 review findings are resolved.
+None — all planned milestones are complete and ready for local review.
 
 ## Update after each milestone
 

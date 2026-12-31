@@ -7,6 +7,7 @@ import {
   REPORT_COLUMNS,
   serializeValidationReport,
 } from '../src/export.js'
+import { paginateRecords } from '../src/pagination.js'
 
 function analyze() {
   const result = analyzeCsv(
@@ -70,5 +71,27 @@ describe('Validation report export', () => {
     expect(data[1][1]).toBe("'=not-an-email")
     expect(result.records[3].values.email).toBe(original)
     expect(result.records[3].values.email).toBe('=not-an-email')
+  })
+
+  it('reports every matching row across pagination pages', () => {
+    const body = Array.from(
+      { length: 50 },
+      (_, index) =>
+        `person${index + 1}@example.test,,yes,bridge\n`,
+    ).join('')
+    const result = analyzeCsv(
+      'email,first_name,marketing_consent,loan_interest\n' + body,
+    )
+    expect(result.ok).toBe(true)
+    const matches = filterFlaggedRecords(result.records, 'all')
+    expect(matches).toHaveLength(50)
+    const pageTwo = paginateRecords(matches, 2)
+    expect(pageTwo.items).toHaveLength(25)
+    expect(pageTwo.items[0].number).toBe(26)
+
+    const data = parseReport(serializeValidationReport(matches))
+    expect(data).toHaveLength(51)
+    expect(data[1][0]).toBe('1')
+    expect(data[50][0]).toBe('50')
   })
 })

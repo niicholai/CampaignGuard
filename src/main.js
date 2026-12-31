@@ -7,6 +7,7 @@ import {
   ISSUE_FILTER_OPTIONS,
   filterFlaggedRecords,
 } from './filters.js'
+import { PAGE_SIZE, paginateRecords } from './pagination.js'
 import {
   ALL_SOURCES,
   filterCampaignContacts,
@@ -40,7 +41,12 @@ const noMatchMessage = document.querySelector('#no-match-message')
 const issuesTableWrap = document.querySelector('#issues-table-wrap')
 const issuesBody = document.querySelector('#issues-body')
 const issueFilterSelect = document.querySelector('#issue-filter')
+const issueSearchInput = document.querySelector('#issue-search')
 const issueMatchCount = document.querySelector('#issue-match-count')
+const issuesPagination = document.querySelector('#issues-pagination')
+const prevPageButton = document.querySelector('#prev-page')
+const nextPageButton = document.querySelector('#next-page')
+const pageStatus = document.querySelector('#page-status')
 const segmentsList = document.querySelector('#segments-list')
 const exportUnavailableMessage = document.querySelector(
   '#export-unavailable-message',
@@ -51,6 +57,8 @@ let currentCampaignRecords = []
 let currentMatchingRecords = []
 let importToken = 0
 let selectedIssueFilter = ALL_ISSUES
+let searchQuery = ''
+let currentPage = 1
 
 function setStatus(message) {
   statusEl.textContent = message
@@ -67,7 +75,11 @@ function showError(message) {
   currentCampaignRecords = []
   exportButton.disabled = true
   issueFilterSelect.disabled = true
+  issueSearchInput.disabled = true
   reportButton.disabled = true
+  prevPageButton.disabled = true
+  nextPageButton.disabled = true
+  issuesPagination.hidden = true
   loanInterestSelect.disabled = true
   sourceFilterSelect.disabled = true
   segmentExportButton.disabled = true
@@ -90,6 +102,9 @@ for (const filterValue of ISSUE_FILTER_OPTIONS) {
 function resetIssueFilter() {
   selectedIssueFilter = ALL_ISSUES
   issueFilterSelect.value = ALL_ISSUES
+  searchQuery = ''
+  issueSearchInput.value = ''
+  currentPage = 1
 }
 
 function renderSummary(metrics) {
@@ -112,13 +127,21 @@ function renderSummary(metrics) {
 function renderIssues(records, total) {
   issuesBody.replaceChildren()
   const flagged = records.filter((record) => !record.eligible)
-  const matching = filterFlaggedRecords(records, selectedIssueFilter)
+  const matching = filterFlaggedRecords(
+    records,
+    selectedIssueFilter,
+    searchQuery,
+  )
   currentMatchingRecords = matching
   reportButton.disabled = issueFilterSelect.disabled || matching.length === 0
   issueMatchCount.textContent = `${matching.length} of ${flagged.length} flagged records`
   emptyDatasetMessage.hidden = true
   noIssuesMessage.hidden = true
   noMatchMessage.hidden = true
+  issuesPagination.hidden = true
+  prevPageButton.disabled = true
+  nextPageButton.disabled = true
+  pageStatus.textContent = ''
 
   if (total === 0) {
     emptyDatasetMessage.hidden = false
@@ -138,9 +161,11 @@ function renderIssues(records, total) {
     return
   }
 
+  const pageData = paginateRecords(matching, currentPage, PAGE_SIZE)
+  currentPage = pageData.page
   issuesTableWrap.hidden = false
 
-  for (const record of matching) {
+  for (const record of pageData.items) {
     const row = document.createElement('tr')
 
     const recordCell = document.createElement('td')
@@ -166,6 +191,15 @@ function renderIssues(records, total) {
     row.append(issuesCell)
 
     issuesBody.append(row)
+  }
+
+  if (pageData.totalPages > 1) {
+    const controlsLocked =
+      issueFilterSelect.disabled || issueSearchInput.disabled
+    issuesPagination.hidden = false
+    pageStatus.textContent = `Page ${pageData.page} of ${pageData.totalPages} · Showing ${pageData.startIndex + 1}–${pageData.endIndex} of ${pageData.totalItems} matches.`
+    prevPageButton.disabled = controlsLocked || !pageData.hasPrevious
+    nextPageButton.disabled = controlsLocked || !pageData.hasNext
   }
 }
 
@@ -278,6 +312,7 @@ function showAnalysis(result, statusMessage) {
 
   resetIssueFilter()
   issueFilterSelect.disabled = false
+  issueSearchInput.disabled = false
   loanInterestSelect.value = ''
   sourceFilterSelect.value = ALL_SOURCES
   populateSourceOptions()
@@ -303,7 +338,10 @@ async function handleFile(file) {
   const token = (importToken += 1)
   exportButton.disabled = true
   issueFilterSelect.disabled = true
+  issueSearchInput.disabled = true
   reportButton.disabled = true
+  prevPageButton.disabled = true
+  nextPageButton.disabled = true
   loanInterestSelect.disabled = true
   sourceFilterSelect.disabled = true
   segmentExportButton.disabled = true
@@ -331,7 +369,27 @@ loadDemoButton.addEventListener('click', () => {
 
 issueFilterSelect.addEventListener('change', () => {
   selectedIssueFilter = issueFilterSelect.value
+  currentPage = 1
   if (!currentAnalysis) return
+  renderIssues(currentAnalysis.records, currentAnalysis.metrics.total)
+})
+
+issueSearchInput.addEventListener('input', () => {
+  searchQuery = issueSearchInput.value
+  currentPage = 1
+  if (!currentAnalysis) return
+  renderIssues(currentAnalysis.records, currentAnalysis.metrics.total)
+})
+
+prevPageButton.addEventListener('click', () => {
+  if (prevPageButton.disabled || !currentAnalysis) return
+  currentPage -= 1
+  renderIssues(currentAnalysis.records, currentAnalysis.metrics.total)
+})
+
+nextPageButton.addEventListener('click', () => {
+  if (nextPageButton.disabled || !currentAnalysis) return
+  currentPage += 1
   renderIssues(currentAnalysis.records, currentAnalysis.metrics.total)
 })
 

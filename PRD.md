@@ -45,7 +45,7 @@ The Vitest suite and production build pass. Browser checks cover the demo, an in
 
 ## Portfolio demo enhancements
 
-These three milestones extend the review workflow while preserving the existing import contract, eligibility rules, dashboard totals, and full eligible CSV export. Processing and downloads remain browser-only. Search, pagination, and a configurable rule editor are outside this work.
+These milestones extend the review workflow while preserving the existing import contract, eligibility rules, dashboard totals, and full eligible CSV export. Processing and downloads remain browser-only. A configurable rule editor is outside this work.
 
 ### M6 — Filter validation issues
 
@@ -56,7 +56,7 @@ These three milestones extend the review workflow while preserving the existing 
 
 ### M7 — Download a validation report
 
-- Add **Download validation report** to the issue panel. The report includes exactly the records matching the current issue filter, in source order, with one row per record. With **All issues** selected it includes every flagged record.
+- Add **Download validation report** to the issue panel. The report includes exactly the records matching the current issue filter and search query, in source order, with one row per record. With **All issues** selected and an empty query it includes every flagged record.
 - Use file name `campaignguard-validation-report.csv` and columns `record_number,email,issues` in that order. The `issues` field contains every issue label for the record, joined with ` | `. Exclude eligible records and extra source columns.
 - Reuse the eligible CSV's formula protection and Papa Parse quoting. Apply protection to every report field, including imported invalid email text. Keep the stored values unchanged.
 - Disable the report button during a pending import and whenever there are no matching records, including initial, failed, empty, and zero-flagged states. The existing eligible export remains independently available based on eligibility.
@@ -68,3 +68,10 @@ These three milestones extend the review workflow while preserving the existing 
 - Show the current selection count and a clear zero-match state. Reset the loan selection and source to their defaults for a new dataset. Disable segment export while reading, after a failed import, before a loan interest is picked, or when there are no matches.
 - **Export segment CSV** downloads only the current selection, preserving source order and reusing the four-column eligible CSV format and formula protection. The standard **Export eligible CSV** still exports every eligible contact, and the original four segment counts continue to represent the whole eligible dataset.
 - Use the bundled demo to exercise the optional `source` field. The 1,000-record sample remains the reference for filter and report counts and also demonstrates selection with **All sources** when the header is absent.
+
+### M9 — Search and paginate validation issues
+
+- Add a **Search flagged records** field. Trim the query, match it case-insensitively as a substring of the imported email or first name, and allow an exact match on the source record number. A blank or whitespace-only query applies no search restriction. A record must match both the active issue filter and the search query. Preserve source order, all issue labels, and one row per matching record.
+- Paginate matching records in source order at 25 rows per page. Show **Previous**, **Next**, and the current page and visible row range when results span multiple pages. Disable navigation at the first and last pages. Hide pagination when one page is sufficient or there are no matches.
+- Reset to page 1 when search or the issue filter changes. Reset search, issue selection, and page on a fresh CSV or demo load. Disable search and navigation during a pending import and after failure. Keep the existing initial, empty dataset, and zero-flagged states. A dataset with flags and no matching results shows a filter-and-search no-match message.
+- The issue panel shows the full match count out of all flagged records. The validation report exports every matching flagged record across all pages and is disabled with zero matches. Search and pagination affect only the issue panel and validation report scope. Readiness, segment counts, and eligible exports use the full dataset.

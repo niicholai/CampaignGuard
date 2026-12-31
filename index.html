@@ -100,6 +100,16 @@
                     <option value="all">All issues</option>
                   </select>
                 </label>
+                <label class="field-label search-field" for="issue-search">
+                  Search flagged records
+                  <input
+                    id="issue-search"
+                    type="search"
+                    placeholder="Email, first name, or record number"
+                    autocomplete="off"
+                    disabled
+                  />
+                </label>
                 <button
                   id="download-report"
                   class="button secondary"
@@ -122,7 +132,7 @@
                 No validation issues found.
               </p>
               <p id="no-match-message" class="muted-message" hidden>
-                No flagged records match this issue.
+                No flagged records match your filters or search.
               </p>
               <div
                 id="issues-table-wrap"
@@ -141,6 +151,30 @@
                   </thead>
                   <tbody id="issues-body"></tbody>
                 </table>
+              </div>
+              <div id="issues-pagination" class="pagination" hidden>
+                <button
+                  id="prev-page"
+                  class="button secondary"
+                  type="button"
+                  disabled
+                >
+                  Previous
+                </button>
+                <p
+                  id="page-status"
+                  class="page-status"
+                  role="status"
+                  aria-live="polite"
+                ></p>
+                <button
+                  id="next-page"
+                  class="button secondary"
+                  type="button"
+                  disabled
+                >
+                  Next
+                </button>
               </div>
             </section>
 

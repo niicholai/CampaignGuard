@@ -11,7 +11,7 @@ CampaignGuard is a browser-only dashboard for marketing operators who need to re
 - Responsive dark dashboard with distinct initial, error, empty, and processed states.
 - CSV import with schema checks and actionable diagnostics, including record numbers.
 - Deterministic validation for email syntax, duplicate emails, first names, and marketing consent.
-- Issue-specific filtering with match counts, a no-match state, and downloadable validation reports.
+- Issue-specific filtering, email/first-name/record-number search, 25-row pagination, match counts, a no-match state, and downloadable validation reports.
 - Eligibility and readiness metrics plus eligible-only segment counts for Bridge, Rental, Construction, and Unsegmented.
 - Campaign selection by loan interest and optional acquisition source with segment CSV export.
 - Safe eligible-contact CSV export with formula-injection protection.
@@ -27,7 +27,8 @@ The data layer is independent of the DOM:
 | `src/csv.js` | Papa Parse import, BOM/header handling, schema and field-count validation, empty-line handling, record numbering. |
 | `src/validation.js` | Record issue detection, eligibility, and readiness metrics. |
 | `src/segments.js` | Eligible-only segmentation into `bridge`, `rental`, `construction`, and `unsegmented`. |
-| `src/filters.js` | DOM-independent issue filter selection for the issue table and validation report. |
+| `src/filters.js` | DOM-independent issue filter and search selection for the issue table and validation report. |
+| `src/pagination.js` | Source-order page slicing for the validation issue table. |
 | `src/campaign.js` | DOM-independent loan-interest and source matching plus source option derivation. |
 | `src/export.js` | Four-column eligible export, scoped segment export, validation report export, formula protection, and Papa Parse serialization. |
 | `src/pipeline.js` | `analyzeCsv` composes parsing, validation, metrics, and segments. |
@@ -59,9 +60,9 @@ npm run preview # preview the production build locally
 ### Demo workflow
 
 1. Select **Load demo** to load the bundled synthetic dataset.
-2. In **Validation issues**, choose an **Issue** filter to narrow the table, or leave **All issues** selected. Use **Download validation report** to export the matching flagged rows as `campaignguard-validation-report.csv`.
+2. In **Validation issues**, choose an **Issue** filter and optionally search by **Email, first name, or record number** (exact source record number). The table shows 25 rows per page when results span multiple pages. **Download validation report** exports every matching flagged row across all pages as `campaignguard-validation-report.csv`, not only the visible page.
 3. In **Eligible segments → Campaign selection**, choose **Bridge** and source **event**. The selection shows one matching eligible contact; **Export segment CSV** downloads `campaignguard-segment.csv` with that one row.
-4. With `examples/campaignguard-synthetic-1000.csv`, choosing **Bridge** with **All sources** shows 360 matching eligible contacts and exports 360 segment rows, while **Export eligible CSV** continues to export all 800 eligible rows.
+4. With `examples/campaignguard-synthetic-1000.csv`, the validation panel shows 200 flagged records across eight pages; filtering to **Duplicate email** shows 50 across two pages, and searching `THEO.YOUNG.0813` returns both duplicate pair members. Choosing **Bridge** with **All sources** shows 360 matching eligible contacts and exports 360 segment rows, while **Export eligible CSV** continues to export all 800 eligible rows.
 
 ## CSV schema and example
 

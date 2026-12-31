@@ -197,6 +197,26 @@ select {
   color: var(--color-text);
 }
 
+input[type='search'] {
+  min-height: 2.5rem;
+  min-width: 15rem;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius);
+  background: var(--color-panel);
+  color: var(--color-text);
+}
+
+input[type='search']::placeholder {
+  color: var(--color-text);
+  opacity: 0.75;
+}
+
+input[type='search']:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
 select:disabled {
   cursor: not-allowed;
   opacity: 0.55;
@@ -206,6 +226,40 @@ select:disabled {
   margin: 0;
   font-size: 0.9rem;
   font-variant-numeric: tabular-nums;
+}
+
+.search-field {
+  flex: 1 1 15rem;
+  min-width: 0;
+}
+
+.search-field input {
+  width: 100%;
+  min-width: 0;
+}
+
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  margin-top: 0.9rem;
+}
+
+.pagination[hidden] {
+  display: none;
+}
+
+.page-status {
+  margin: 0;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.pagination .button {
+  min-width: 6.5rem;
 }
 
 .campaign-selection {

@@ -50,6 +50,12 @@ Use semantic headings, buttons, and table headers. Give the file picker a visibl
 ## Portfolio demo controls
 
 - In **Validation issues**, place a labeled native **Issue** select above the table. Show a result count such as “50 of 200 flagged records.” Place **Download validation report** beside the filter or on the next line when space is tight.
-- Keep the issue panel and its filter available when a filter returns zero matches. Replace the rows with “No flagged records match this issue.” Announce the updated match count through a polite status region.
+- Keep the issue panel and its criteria controls available when a filter or search returns zero matches. Replace the rows with “No flagged records match your filters or search.” Announce the updated match count through a polite status region.
 - Below the existing counts in **Eligible segments**, add a **Campaign selection** area with labeled native selects for **Loan interest** and **Source**, a visible count, and **Export segment CSV**. Default the selects to **Select an interest** and **All sources**. Keep the existing full eligible export in the dashboard header.
 - Use the existing panel palette, native keyboard behavior, and focus styles. Let controls wrap above the table scroll area. Use distinct, descriptive download labels and leave a visible explanation when a chosen campaign has zero matches.
+
+## Validation search and pagination
+
+- Place the labeled **Search flagged records** field beside the issue filter, with “Email, first name, or record number” as its input hint. Keep the search, filter, and report controls above the table scroll region and allow them to wrap on narrow screens.
+- Below the table scroll region, place **Previous** and **Next** controls with a status such as “Page 2 of 8 · Showing 26–50 of 200 matches.” Use native buttons with clear disabled and keyboard focus states. Announce page changes through a polite status region.
+- Keep the overall match count in the toolbar so users can distinguish the report scope from the visible page. Describe the report scope in the README demo steps.

@@ -84,4 +84,48 @@ describe('Issue filtering', () => {
     expect(filterFlaggedRecords(records, ISSUE.INVALID_EMAIL)).toEqual([])
     expect(filterFlaggedRecords(records, ALL_ISSUES)).toHaveLength(1)
   })
+
+  it('searches email and first-name substrings case-insensitively with trimmed queries', () => {
+    const records = analyze(
+      'not-an-email,,no,bridge\n' +
+        'ok@example.test,Ok,yes,rental\n' +
+        'dup@example.test,Alice,yes,bridge\n' +
+        'DUP@example.test,Alice Two,yes,construction\n',
+    )
+    expect(
+      filterFlaggedRecords(records, ALL_ISSUES, '  DUP@EXAMPLE  ').map(
+        (record) => record.number,
+      ),
+    ).toEqual([3, 4])
+    expect(
+      filterFlaggedRecords(records, ALL_ISSUES, ' alice ').map(
+        (record) => record.number,
+      ),
+    ).toEqual([3, 4])
+    expect(filterFlaggedRecords(records, ALL_ISSUES, '   ')).toHaveLength(3)
+  })
+
+  it('matches exact source record numbers and combines search with the issue filter', () => {
+    const records = analyze(
+      'not-an-email,,no,bridge\n' +
+        'dup@example.test,Alice,yes,bridge\n' +
+        'dup@example.test,Alice Two,yes,rental\n',
+    )
+    expect(
+      filterFlaggedRecords(records, ALL_ISSUES, '1').map(
+        (record) => record.number,
+      ),
+    ).toEqual([1])
+    expect(filterFlaggedRecords(records, ALL_ISSUES, '01')).toEqual([])
+    expect(
+      filterFlaggedRecords(
+        records,
+        ISSUE.DUPLICATE_EMAIL,
+        'Alice',
+      ).map((record) => record.number),
+    ).toEqual([2, 3])
+    expect(
+      filterFlaggedRecords(records, ISSUE.INVALID_EMAIL, 'Alice'),
+    ).toEqual([])
+  })
 })
