@@ -946,9 +946,57 @@ All milestones M1–M5 are Done. No open blockers.
 - Archive/restore preservation of approval download actions was not separately browser-exercised beyond campaign switching and reload state coverage in M23; actions derive from the same per-campaign approval history.
 - Report inspection used the downloaded JSON file from the Orca browser download path; no external report consumer/import path exists in this milestone.
 
+## M25 — Guided sample campaign and demo reset (Done, local verification)
+
+### Policy decisions recorded before implementation
+
+- **Sample identity:** Use fixed internal campaign ID `campaign-sample` with synthetic metadata, audience, plain-text content, and explicit policy inputs. Name is `CampaignGuard Sample — Bridge Outreach`, tracking ID `SAMPLE-BRIDGE`, allowed host `apply.example.test`, required UTM tags `utm_source, utm_medium, utm_campaign`. The sample does not consume `nextId` sequence IDs.
+- **Intentional blocker and guidance:** The sample subject contains `{{first_name}}` without a fallback while all other content checks pass. Sample notes, load status text, content preflight finding/fix (`{{first_name|Friend}}`), and approval reasons guide the reviewer to fix the subject, rerun preflight, approve, download the review summary, and see a new version require fresh approval after editing the destination URL.
+- **Repeated loads versus reset:** **Load sample campaign** creates `campaign-sample` when absent, or reopens/restores the same sample by ID without duplicates and preserves its existing session state. **Reset demo** removes only `campaign-sample` and its campaign context (approvals, history, content/preflight, audience); same-name user campaigns and their state and the standalone validator are untouched. If the sample is the active audience context, reset switches to the preserved standalone context before deleting sample state. Reset leaves workspace `nextId` and other campaign IDs unchanged. Load after reset recreates the original blocker at `campaign-sample-v1`.
+- **Scope boundary:** Sample audience uses synthetic example.test contacts and normal analysis/preflight/gates/approval/review-summary paths. HTML preview remains a separate later milestone.
+
+### Changes
+
+- Added `src/sample-campaign.js` with synthetic metadata, guidance notes, audit-free plain-text sample content/policy, blocker/fix constants, synthetic audience CSV, and sample audience analyzer.
+- Added fixed sample load/reset helpers in `src/workspace.js` (`SAMPLE_CAMPAIGN_ID`, `loadSampleCampaign`, `resetSampleCampaign`); added 5 tests in `test/sample-campaign.test.js` covering guidance, single blocker, clean correction, synthetic eligible audience segments, duplicate-free loading, archived restore, and scoped reset preserving same-name user campaigns.
+- Added **Load sample campaign** and **Reset demo** workspace controls and sample context bootstrap (`sample` import source formatting/status, initial version snapshot, bound failing preflight result, zero approvals); reset deletes only sample context/campaign and preserves standalone and other campaigns.
+- Updated README, RETENTION.md, and PROGRESS.md with sample workflow, reset isolation, and session retention.
+
+### Checks run
+
+- `npm test` — passed: 27 files, 177 tests.
+- `npm run build` — passed; produced `dist/index.html` and hashed CSS/JS assets (36 modules).
+- Browser (Orca built-in browser at `http://localhost:5197/`, dev server):
+  - Loaded standalone **Load demo** baseline (`Demo dataset loaded.`, 10 total / 4 eligible). Created a user campaign with the exact sample name (`campaign-1`, tracking `USER-TRK`), loaded demo audience, configured clean content/preflight, and approved `campaign-1-v7` by `Owner Reviewer` (1 approval).
+  - Clicked **Load sample campaign**: active IDs `campaign-1` and `campaign-sample`; `Internal ID: campaign-sample`; notes and status explained replacing `{{first_name}}` with `{{first_name|Friend}}`; audience `import-3 · sample dataset · schema 1.0 · 5 records · 5 eligible · 100% readiness`; content preflight showed 1 finding `merge-fallback` on Subject with the fix; gates passed with 2 not applicable; approval showed `campaign-sample-v1` not approved with reviewer-label and failed merge-fallback reasons. Clicking **Load sample campaign** again kept the same two campaigns (one `campaign-sample`), same v1 blocker, and status `Reopened existing sample campaign campaign-sample without creating a duplicate.`
+  - Fixed the subject to `Bridge options for {{first_name|Friend}}`: version became `campaign-sample-v2` with stale v1 preflight notice and approval disabled. **Rerun preflight checks** passed all 6 content checks and applicable gates; reviewer `Sample Reviewer` enabled approval. Approving produced `Current state matches the simulated approval for version campaign-sample-v2` with 1 approval and download action `version campaign-sample-v2`, `approval campaign-sample-approval-1`.
+  - Clicked **Download review summary**; downloaded `campaignguard-review-summary-campaign-sample-campaign-sample-v2-campaign-sample-approval-1.json`. Inspected JSON: `campaignguard-review-summary` schema `1.0`, campaign/version/approval IDs for `campaign-sample`/v2/approval-1, reviewer `Sample Reviewer`, `reviewerLabelStatus: "unverified"`, `simulated: true`, counts `5 accepted / 5 eligible / 0 excluded / 100% readiness`, `ruleset-v1`, suppression `none/null`, and 9 check outcomes.
+  - Edited the destination URL to `/visit?...&utm_campaign=SAMPLE-BRIDGE`: version became `campaign-sample-v3` and showed not approved/fresh approval required with preflight v2-vs-v3/stale reasons; v2 retained its approval and download button while v3 had none.
+  - Clicked **Reset demo**: active campaign list dropped to only `campaign-1`, `campaign-sample` was absent, and status reported `Reset demo state for campaign-sample. Other campaigns and the standalone validator were not changed.` Opening `campaign-1` showed the same-name user campaign, `campaign-1-v7` approval by `Owner Reviewer`, 1 approval, and its `10 records / 4 eligible / 40%` audience; standalone view still showed `Demo dataset loaded.` with 10 total / 4 eligible.
+  - Reloaded the sample with **Load sample campaign**: active campaigns again `campaign-1` and `campaign-sample`; sample returned to `campaign-sample-v1` with subject `Bridge options for {{first_name}}`, 1 `merge-fallback` finding, 0 approvals, and 0 download buttons.
+- Changes remain local uncommitted on `feature/m25-campaign-demo` from updated `origin/main`; HTML preview, commit, push, PR, merge, and deployment were not performed.
+
+### Follow-up fixes (M25 review)
+
+- **Changes:** Added session-only sample identity counter helpers in `src/sample-campaign.js` (`createSampleIdentityCounters`, `createSampleHistorySeeds`, `captureSampleIdentityCounters`). Recreated samples now seed review and approval histories from monotonic counters captured before reset, so recreated sample version IDs, approval IDs, and review-summary filenames remain unique within the page session. Repeated loads before reset still reopen the existing sample unchanged; reset still recreates the original blocker with empty approval/version history, and same-name user campaigns and standalone state remain untouched.
+- **Regression tests:** Extended `test/sample-campaign.test.js` from 5 to 6 tests with an approve/export → reset/capture → recreate/approve/export simulation asserting first cycle `campaign-sample-v2`/`campaign-sample-approval-1` filename versus second cycle `campaign-sample-v4`/`campaign-sample-approval-2` filename, with counters advancing from `{2,1}` to `{3,2}` and new sample histories starting at next version 5 / next approval 3.
+- **Checks run:**
+  - `npm test` — passed: 27 files, 178 tests.
+  - `npm run build` — passed; produced `dist/index.html` and hashed CSS/JS assets (36 modules).
+  - Browser (Orca built-in browser at `http://localhost:5198/`, dev server): loaded sample, fixed subject, reran preflight, approved `campaign-sample-v2`/`campaign-sample-approval-1`, and downloaded `campaignguard-review-summary-campaign-sample-campaign-sample-v2-campaign-sample-approval-1.json`. Clicked **Reset demo**, reloaded sample, fixed and approved again: version was `campaign-sample-v4`, approval was `campaign-sample-approval-2`, and download filename was `campaignguard-review-summary-campaign-sample-campaign-sample-v4-campaign-sample-approval-2.json` — all three IDs/filename parts differed from the first cycle.
+- Changes remain local uncommitted on `feature/m25-campaign-demo`; no commit, push, PR, merge, or deployment performed.
+
+### Unverified checks
+
+- The browser walkthrough used the Vite dev server rather than a `dist/` preview; the production build passed.
+- Reset demo while the sample is the active audience context (Manage audience then reset) was not separately browser-walked; it is implemented to switch to the preserved standalone context before deleting sample state.
+- Archive/restore of the sample campaign and duplicate-of-sample isolation were covered by workspace unit tests rather than separately browser-walked.
+- Keyboard tab traversal of the two new workspace buttons was not separately walked; they reuse existing native button styles.
+- HTML preview remains intentionally outside M25.
+
 ## Next action
 
-M24 passed local verification on `feature/m24-review-export` from updated `origin/main`. Draft pull request: https://github.com/niicholai/CampaignGuard/pull/7 (targeting `main`). Wait for GitHub CI and SonarQube review and owner approval before merging or starting the next milestone; leave demo reset and HTML preview for later milestones.
+M25 passed local verification on `feature/m25-campaign-demo` from updated `origin/main`. Draft pull request: https://github.com/niicholai/CampaignGuard/pull/8 (targeting `main`). Wait for GitHub CI and SonarQube review and owner approval before merging or starting the next milestone; leave HTML preview for a separate milestone.
 
 ## Update after each milestone
 

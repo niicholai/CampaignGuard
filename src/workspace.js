@@ -1,3 +1,5 @@
+export const SAMPLE_CAMPAIGN_ID = 'campaign-sample'
+
 export const WORKSPACE_FIELDS = [
   'name',
   'ownerLabel',
@@ -158,6 +160,72 @@ export function archiveCampaign(workspace, id) {
       ...workspace,
       campaigns: workspace.campaigns.map((campaign) =>
         campaign.id === id ? archived : campaign,
+      ),
+    },
+  }
+}
+
+export function loadSampleCampaign(workspace, input) {
+  const existing = getCampaign(workspace, SAMPLE_CAMPAIGN_ID)
+  if (existing) {
+    if (!existing.archived) {
+      return {
+        ok: true,
+        created: false,
+        restoredFromArchive: false,
+        campaign: existing,
+        workspace,
+      }
+    }
+    const restored = { ...existing, archived: false }
+    return {
+      ok: true,
+      created: false,
+      restoredFromArchive: true,
+      campaign: restored,
+      workspace: {
+        ...workspace,
+        campaigns: workspace.campaigns.map((campaign) =>
+          campaign.id === SAMPLE_CAMPAIGN_ID ? restored : campaign,
+        ),
+      },
+    }
+  }
+  const validation = validateCampaignInput(input)
+  if (!validation.ok) {
+    return { ok: false, errors: validation.errors, workspace }
+  }
+  const campaign = {
+    id: SAMPLE_CAMPAIGN_ID,
+    ...validation.values,
+    archived: false,
+  }
+  return {
+    ok: true,
+    created: true,
+    restoredFromArchive: false,
+    campaign,
+    workspace: {
+      ...workspace,
+      campaigns: [...workspace.campaigns, campaign],
+    },
+  }
+}
+
+export function resetSampleCampaign(workspace) {
+  const exists = workspace.campaigns.some(
+    (campaign) => campaign.id === SAMPLE_CAMPAIGN_ID,
+  )
+  if (!exists) {
+    return { ok: true, removed: false, workspace }
+  }
+  return {
+    ok: true,
+    removed: true,
+    workspace: {
+      ...workspace,
+      campaigns: workspace.campaigns.filter(
+        (campaign) => campaign.id !== SAMPLE_CAMPAIGN_ID,
       ),
     },
   }

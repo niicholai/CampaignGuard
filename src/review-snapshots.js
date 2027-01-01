@@ -60,7 +60,11 @@ export function getPriorReviewVersions(history, currentVersionId = null) {
 export function formatImportReferenceValue(reference) {
   if (!reference) return NO_AUDIENCE
   const origin =
-    reference.source === 'demo' ? 'demo dataset' : reference.fileName || 'file'
+    reference.source === 'demo'
+      ? 'demo dataset'
+      : reference.source === 'sample'
+        ? 'sample dataset'
+        : reference.fileName || 'file'
   return `${reference.importId} · ${origin} · schema ${reference.schemaVersion}`
 }
 
