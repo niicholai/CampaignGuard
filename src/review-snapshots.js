@@ -1,3 +1,8 @@
+import {
+  normalizeAllowedHosts,
+  normalizeRequiredUtmTags,
+} from './content-preflight.js'
+
 export const VERSIONED_CAMPAIGN_FIELDS = [
   'name',
   'objective',
@@ -21,6 +26,12 @@ export const SNAPSHOT_FIELD_LABELS = {
   excluded: 'Excluded contacts',
   suppression: 'Suppression list',
   rulesetVersion: 'Effective ruleset',
+  contentSubject: 'Content subject',
+  contentPreviewText: 'Preview text',
+  contentBody: 'Plain-text body',
+  contentAllowedHosts: 'Allowed hosts policy',
+  contentRequiredUtmTags: 'Required UTM tags policy',
+  contentRequireSuppressionList: 'Require suppression list',
 }
 
 const NOT_AVAILABLE = 'Not available'
@@ -70,6 +81,37 @@ export function formatMetadataSnapshotValue(value) {
 
 function formatAudienceSnapshotValue(value) {
   return value === null || value === undefined ? NOT_AVAILABLE : String(value)
+}
+
+function formatContentSnapshotValue(value) {
+  const text = String(value ?? '')
+  return text === '' ? '(blank)' : text
+}
+
+function formatListSnapshotValue(value) {
+  const values = Array.isArray(value) ? value : []
+  return values.length > 0 ? values.join(', ') : '(none)'
+}
+
+function formatBooleanSnapshotValue(value) {
+  return value ? 'On' : 'Off'
+}
+
+export function normalizeReviewContent(content = {}) {
+  const allowedHosts = normalizeAllowedHosts(
+    content.allowedHosts ?? content.allowedHostsInput,
+  ).sort((left, right) => left.localeCompare(right))
+  const requiredUtmTags = normalizeRequiredUtmTags(
+    content.requiredUtmTags ?? content.requiredUtmTagsInput,
+  ).sort((left, right) => left.localeCompare(right))
+  return {
+    subject: String(content.subject ?? ''),
+    previewText: String(content.previewText ?? ''),
+    body: String(content.body ?? ''),
+    allowedHosts,
+    requiredUtmTags,
+    requireSuppressionList: Boolean(content.requireSuppressionList),
+  }
 }
 
 function copyImportReference(metadata) {
@@ -178,6 +220,7 @@ export function createReviewSnapshot({
   audience,
   suppression,
   rulesetVersion,
+  content,
 }) {
   const fields = {}
   for (const field of VERSIONED_CAMPAIGN_FIELDS) {
@@ -217,6 +260,7 @@ export function createReviewSnapshot({
     },
     suppression: normalizedSuppression,
     rulesetVersion: String(rulesetVersion ?? ''),
+    content: normalizeReviewContent(content),
   }
 
   return deepFreeze(snapshot)
@@ -246,6 +290,7 @@ export function getReviewStateSignature(snapshot) {
       snapshot.suppression?.version ?? null,
     ],
     rulesetVersion: snapshot.rulesetVersion ?? '',
+    content: normalizeReviewContent(snapshot.content),
   })
 }
 
@@ -325,6 +370,39 @@ export function diffReviewSnapshots(prior, current) {
     'rulesetVersion',
     prior.rulesetVersion || NOT_AVAILABLE,
     current.rulesetVersion || NOT_AVAILABLE,
+  )
+
+  const priorContent = normalizeReviewContent(prior.content)
+  const currentContent = normalizeReviewContent(current.content)
+  add(
+    'contentSubject',
+    formatContentSnapshotValue(priorContent.subject),
+    formatContentSnapshotValue(currentContent.subject),
+  )
+  add(
+    'contentPreviewText',
+    formatContentSnapshotValue(priorContent.previewText),
+    formatContentSnapshotValue(currentContent.previewText),
+  )
+  add(
+    'contentBody',
+    formatContentSnapshotValue(priorContent.body),
+    formatContentSnapshotValue(currentContent.body),
+  )
+  add(
+    'contentAllowedHosts',
+    formatListSnapshotValue(priorContent.allowedHosts),
+    formatListSnapshotValue(currentContent.allowedHosts),
+  )
+  add(
+    'contentRequiredUtmTags',
+    formatListSnapshotValue(priorContent.requiredUtmTags),
+    formatListSnapshotValue(currentContent.requiredUtmTags),
+  )
+  add(
+    'contentRequireSuppressionList',
+    formatBooleanSnapshotValue(priorContent.requireSuppressionList),
+    formatBooleanSnapshotValue(currentContent.requireSuppressionList),
   )
 
   return differences

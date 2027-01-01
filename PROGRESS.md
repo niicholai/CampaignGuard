@@ -862,11 +862,62 @@ All milestones M1–M5 are Done. No open blockers.
 - **Checks run:** `npm test` — passed: 24 files, 156 tests. `npm run build` — passed; produced `dist/index.html` and hashed CSS/JS assets (33 modules).
 - **GitHub/SonarQube results on commit `581d2d63f61a58903e915f463a5c4c385fba8b29`:** GitHub `CampaignGuard tests and build` check **passed**; `SonarCloud Code Analysis` check **passed** with **0 annotations**; SonarCloud PR quality gate status **OK** (all five new-code conditions OK). PR #5 remains **draft** targeting `main`; no merge or M23 work started.
 
+## M23 — Version-specific campaign approvals (Done, local verification)
+
+### Policy decisions recorded before implementation
+
+- **Scope:** Add a session-only **Version approval** panel on campaign details and bind each simulated approval to the current immutable review version ID. Review export, HTML preview, demo reset, and persistence stay out of scope.
+- **Approval requirements:** Require a nonblank reviewer label, fresh content preflight results matching the current version's normalized content/policy and saved tracking ID, and passing content and audience/suppression gate checks. Failed mandatory checks, mandatory checks marked **Not checked**, stale/missing content preflight, content/policy/tracking mismatch against the current review version, pending audience/suppression replacements, and duplicate approval of an already approved version all block approval. **Not applicable** checks are allowed. The UI lists every unavailable reason and disables **Approve reviewed version**.
+- **Version binding:** Review snapshots now capture normalized content and review policy (`subject`, `previewText`, `body`, `allowedHosts`, `requiredUtmTags`, `requireSuppressionList`) alongside existing metadata, tracking ID, audience, suppression, and ruleset references. Meaningful content, tracking ID, audience, suppression, or review-policy changes create a new immutable version; prior approvals remain visible only on the versions they approved. Policy ordering/whitespace normalization does not create a redundant version.
+- **Approval record:** Each approval stores an immutable approval ID, campaign ID, version ID, trimmed reviewer label, ISO timestamp, simulated flag/label, sanitized check outcomes (ID, scope, label, status, message), aggregate audience counts (accepted, eligible, excluded, readiness), effective ruleset version, audience revision, and suppression state/version reference. Recipient rows, raw CSV, suppression entries, correction values, and content bodies are not stored in approval records. Approvals are labeled simulated because reviewer labels are unverified and history is not tamper-resistant.
+- **Lifecycle:** Approvals stay in page memory keyed by stable campaign ID, are preserved by archive/restore through the campaign context, start empty for duplicate/new campaigns, and clear on reload. Approving a version is a single explicit action; a new version requires fresh approval.
+
+### Changes
+
+- Added `src/approvals.js` with `evaluateApprovalReadiness`, immutable simulated approval record creation, approval history management, and version lookup; added 7 tests in `test/approvals.test.js` covering readiness reasons, Not applicable acceptance, stale/version/pending/duplicate blocks, required evidence, and version-ordered history.
+- Extended `src/review-snapshots.js` to normalize/version content and review-policy fields and include them in snapshot signatures and readable diffs; updated snapshot tests and context defaults/isolation for `approvalHistory` and `approvalReviewerLabel`.
+- Added the **Version approval** workspace panel and approval labels in review history, with reviewer input, disabled/enabled approval button, unavailable reasons list, simulated status, and approval history showing recorded check outcomes and aggregate references. Content/policy edits and preflight reruns record new review versions before approval; approval panels refresh on content, policy, preflight, pending-state, and campaign changes.
+- Updated README, RETENTION.md, and PROGRESS.md for the approval model, privacy boundaries, and session lifecycle.
+
+### Checks run
+
+- `npm test` — passed: 25 files, 164 tests.
+- `npm run build` — passed; produced `dist/index.html` and hashed CSS/JS assets (34 modules).
+- Browser (Orca built-in browser at `http://localhost:5194/`, dev server):
+  - Created `M23 Clean Campaign` (`campaign-1`, tracking `TRK-001`), loaded the demo audience (10 accepted / 4 eligible / 6 excluded), and filled clean synthetic content (`Bridge offer for {{first_name|Friend}}`, `Hi {{first_name|Neighbor}}`, `https://example.test/apply?...&utm_campaign=TRK-001`), allowed host `example.test`, and required UTM tags `utm_source, utm_medium, utm_campaign`. Initial approval panel showed `Current version campaign-1-v2 is not approved` and reasons for missing reviewer label and missing content preflight.
+  - Running content preflight produced `Content preflight passed all 6 checks with no findings.` and `All applicable audience and suppression gates passed; 2 checks not applicable.` Entering reviewer `Avery` cleared the unavailable reasons and enabled **Approve reviewed version**. Approving recorded **Simulated approval** for `campaign-1-v7` by Avery with `10 accepted · 4 eligible · 6 excluded · 40% readiness · ruleset-v1 · no suppression list`, all 9 check outcomes stored (2 gate outcomes **Not applicable**), and marked `campaign-1-v7` as approved in review history.
+  - Edited the destination URL to `https://example.test/visit?...`: review history created `campaign-1-v8`, approval panel showed `Current version campaign-1-v8 is not approved. Fresh approval is required for this version.` with reason `Content preflight results are stale. Rerun checks for the current version before approval.`; `campaign-1-v7` retained its simulated approval and `campaign-1-v8` showed `Not approved`.
+  - Reran content preflight (`Content preflight passed all 6 checks with no findings.`), confirmed reviewer label `Avery` persisted and approval enabled, then approved `campaign-1-v8`. Approval history count became 2 and both `campaign-1-v7` and `campaign-1-v8` showed simulated approvals.
+  - Created `M23 Other Campaign` (`campaign-2`): approval panel showed `Current review version: campaign-2-v1`, not approved, 0 approval records, and unavailable reasons. Switching **Open** back to `campaign-1` restored its current `campaign-1-v8` simulated approval, 2 approval records, and both approved versions.
+  - Reloaded and opened **Campaign workspace**: active campaigns `0`, approval panel returned to the select-a-campaign placeholder, approval content hidden, and 0 approval records, confirming session-only approvals clear on reload.
+- Changes remain local uncommitted on `feature/m23-versioned-approvals` from updated `origin/main`; review export, HTML preview, demo reset, commit, push, PR, merge, and deployment were not performed.
+
+### Follow-up fixes (M23 review)
+
+- **Changes:**
+  - Bound content preflight results to the review version ID they checked (`reviewVersionId`). Approval now requires that ID to match the current review version, and the content preflight panel warns when results came from another version. Accepted audience replacement to v2 therefore requires a rerun even when content and tracking ID are unchanged.
+  - Separated historical approval from current-state status. The approval panel shows the current state as not approved when prerequisites fail—unsaved/content-version changes, stale or unbound preflight, missing/incomplete check outcomes, pending replacements, or unavailable current audience—while keeping the version's simulated approval visible in approval history and review history. Readiness now exposes `prerequisitesSatisfied` and `prerequisiteReasons` separately from duplicate-approval/reviewer reasons.
+  - Required complete expected content and gate check outcomes in `evaluateApprovalReadiness`: all six content checks and all three gate checks must be present and each must be **Passed** or explicitly **Not applicable**; missing checks, missing gate results, and unknown statuses block approval with explicit reasons.
+- **Regression tests:** Extended `test/approvals.test.js` from 7 to 10 tests covering preflight version binding/unbound results, missing gate results, partial gate results, incomplete content checks, unknown statuses, and historical approval with prerequisite failures. Total suite now 167 tests.
+- **Checks run:**
+  - `npm test` — passed: 25 files, 167 tests.
+  - `npm run build` — passed; produced `dist/index.html` and hashed CSS/JS assets (34 modules).
+  - Browser (Orca built-in browser at `http://localhost:5195/`, dev server):
+    - Created `M23 Binding Campaign`, loaded demo, configured clean content/policy, ran preflight, and approved `campaign-1-v7` as Avery. Accepted a valid synthetic audience replacement without changing content or tracking ID; current version became `campaign-1-v8`, approval panel showed `Current version campaign-1-v8 is not approved` with reason `Content preflight was run for review version campaign-1-v7, but the current version is campaign-1-v8. Rerun checks for the current version before approval.`, the content stale notice also named v7/v8, and `campaign-1-v7` retained its simulated approval (`approvalCount` 1).
+    - Reran preflight and approved `campaign-1-v8`; approval count became 2 with both `campaign-1-v7` and `campaign-1-v8` marked simulated approvals.
+    - Started a delayed malformed audience replacement and returned to campaign details while pending: approval status changed to `Current state is not approved. Version campaign-1-v8 retains a historical simulated approval by Avery ... but the current state cannot be approved until the reasons below are resolved.` with pending-replacement and Not checked gate reasons; historical approval count stayed 2 and v8 remained approved in review history. After the delayed read failed, status stayed not approved with Not checked gate reasons for no current evaluated audience, while v7/v8 historical approvals remained visible.
+- Changes remain local uncommitted on `feature/m23-versioned-approvals`; no commit, push, PR, merge, or deployment performed.
+
+### Unverified checks
+
+- The browser walkthrough used the Vite dev server rather than a `dist/` preview; the production build passed.
+- Archive/restore preservation of approvals and campaign-to-campaign approval isolation via duplicate/archive/restore were not separately browser-exercised beyond switching, though approvals live in the per-campaign context store already exercised by switching and reload.
+- Keyboard tab traversal of the reviewer input, approval button, and approval history details was not separately walked; new controls reuse existing Constellation focus styles and native input/button elements.
+- Tracking-ID, audience, suppression, and review-policy edits that require fresh approval were covered by unit tests for version diffing/readiness plus the browser destination-URL edit; they were not separately edited one-by-one in the browser.
+
 ## Next action
 
-M21 and M22 passed review and share `feature/m21-content-preflight`. Keep them together for the GitHub checkpoint. Commit the reviewed changes, push the branch, and open a draft pull request to `main`. Include the 153 passing tests, the production build result, and the recorded browser checks. Draft PR: https://github.com/niicholai/CampaignGuard/pull/5. Wait for owner direction before merging or starting M23.
-
-Start `feature/m23-versioned-approvals` from updated `main` after the M21–M22 pull request merges. If the owner directs M23 to start before the merge, branch from the pushed M22 commit and target `feature/m21-content-preflight` in the M23 pull request. Follow the [milestone branch and pull request workflow](ROADMAP.md#milestone-branches-and-pull-requests) from M23 onward.
+M23 passed local verification on `feature/m23-versioned-approvals` from updated `origin/main`. Draft pull request: https://github.com/niicholai/CampaignGuard/pull/6 (targeting `main`). Wait for GitHub CI and SonarQube review and owner approval before merging or starting M24; leave review export, HTML preview, and demo reset for later milestones.
 
 ## Update after each milestone
 

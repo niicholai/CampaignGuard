@@ -71,6 +71,7 @@ import {
   createReviewHistory,
   diffReviewSnapshots,
   formatSuppressionSnapshot as formatSnapshotSuppression,
+  getCurrentReviewVersion,
   getPendingPolicyChanges,
   getPriorReviewVersions,
 } from './review-snapshots.js'
@@ -82,6 +83,13 @@ import {
   isPreflightResultStale,
 } from './content-preflight.js'
 import { evaluatePreflightGates } from './preflight-gates.js'
+import {
+  SIMULATED_APPROVAL_LABEL,
+  createApprovalHistory,
+  evaluateApprovalReadiness,
+  getApprovalForVersion,
+  recordVersionApproval,
+} from './approvals.js'
 
 const SEGMENT_LABELS = [
   ['bridge', 'Bridge'],
@@ -266,6 +274,22 @@ const preflightGateNoFindings = document.querySelector(
 const preflightGateFindings = document.querySelector(
   '#preflight-gate-findings',
 )
+const approvalEmpty = document.querySelector('#approval-empty')
+const approvalContent = document.querySelector('#approval-content')
+const approvalCurrentVersion = document.querySelector(
+  '#approval-current-version',
+)
+const approvalStatus = document.querySelector('#approval-status')
+const approvalReviewerLabelInput = document.querySelector(
+  '#approval-reviewer-label',
+)
+const approveVersionButton = document.querySelector('#approve-version')
+const approvalUnavailable = document.querySelector('#approval-unavailable')
+const approvalUnavailableReasons = document.querySelector(
+  '#approval-unavailable-reasons',
+)
+const approvalHistoryEmpty = document.querySelector('#approval-history-empty')
+const approvalHistoryList = document.querySelector('#approval-history-list')
 const contextBanner = document.querySelector('#context-banner')
 const contextCampaignName = document.querySelector('#context-campaign-name')
 const returnToCampaignButton = document.querySelector('#return-to-campaign')
@@ -330,6 +354,8 @@ let lastAcceptedAudience = null
 let contentDraft = createContentDraft()
 let contentPreflight = null
 let requireSuppressionList = false
+let approvalHistory = createApprovalHistory()
+let approvalReviewerLabel = ''
 const selectedPriorVersionByCampaign = new Map()
 let workspace = createWorkspace()
 let activeCampaignId = null
@@ -968,6 +994,7 @@ function resolveAcceptedAudienceEvidence(state) {
 
 function buildSnapshotInput(campaign, state) {
   const evidence = resolveAcceptedAudienceEvidence(state)
+  const contentDraftValue = cloneContentDraft(state.contentDraft)
   return {
     campaignId: campaign.id,
     campaign,
@@ -987,6 +1014,14 @@ function buildSnapshotInput(campaign, state) {
       : getRulesetVersion({
           requireSource: Boolean(state.requireAcquisitionSource),
         }),
+    content: {
+      subject: contentDraftValue.subject,
+      previewText: contentDraftValue.previewText,
+      body: contentDraftValue.body,
+      allowedHosts: contentDraftValue.allowedHostsInput,
+      requiredUtmTags: contentDraftValue.requiredUtmTagsInput,
+      requireSuppressionList: Boolean(state.requireSuppressionList),
+    },
   }
 }
 
@@ -2313,6 +2348,13 @@ function cloneMappingPreset(preset) {
   }
 }
 
+function cloneApprovalHistory(history) {
+  return {
+    nextApprovalNumber: Number(history?.nextApprovalNumber ?? 1),
+    approvals: [...(history?.approvals ?? [])],
+  }
+}
+
 function deriveStatusMessage() {
   if (!currentAnalysis || !currentBaseAnalysis?.importMetadata) {
     return 'No dataset loaded.'
@@ -2349,6 +2391,8 @@ function capturePersistentContextState() {
     contentDraft: cloneContentDraft(contentDraft),
     contentPreflight,
     requireSuppressionList,
+    approvalHistory: cloneApprovalHistory(approvalHistory),
+    approvalReviewerLabel,
   }
 }
 
@@ -2392,6 +2436,8 @@ function applyPersistentContextState(state) {
   contentDraft = cloneContentDraft(value.contentDraft)
   contentPreflight = value.contentPreflight ?? null
   requireSuppressionList = Boolean(value.requireSuppressionList)
+  approvalHistory = cloneApprovalHistory(value.approvalHistory)
+  approvalReviewerLabel = String(value.approvalReviewerLabel ?? '')
   return value
 }
 
@@ -2582,13 +2628,22 @@ function renderReviewHistory(campaign, history, contextState = null) {
   }
 
   reviewHistoryList.replaceChildren()
+  const approvalHistoryValue = contextState?.approvalHistory ?? null
   for (const snapshot of versions) {
     const item = document.createElement('li')
     item.className = 'review-history-item'
     item.dataset.versionId = snapshot.versionId
     const currentLabel =
       snapshot.versionId === current.versionId ? ' (current)' : ''
-    item.textContent = `${snapshot.versionId}${currentLabel} · Captured ${snapshot.capturedAt} · ${snapshot.fields.name || '(not set)'} · ${formatSnapshotAudience(snapshot)} · ${formatSnapshotSuppression(snapshot.suppression)} · ${snapshot.rulesetVersion}`
+    const approval = approvalHistoryValue
+      ? getApprovalForVersion(approvalHistoryValue, snapshot.versionId)
+      : null
+    const approvalLabel = approval
+      ? ` · ${SIMULATED_APPROVAL_LABEL} by ${approval.reviewerLabel} at ${approval.approvedAt}`
+      : approvalHistoryValue
+        ? ' · Not approved'
+        : ''
+    item.textContent = `${snapshot.versionId}${currentLabel} · Captured ${snapshot.capturedAt} · ${snapshot.fields.name || '(not set)'} · ${formatSnapshotAudience(snapshot)} · ${formatSnapshotSuppression(snapshot.suppression)} · ${snapshot.rulesetVersion}${approvalLabel}`
     reviewHistoryList.append(item)
   }
 
@@ -2733,6 +2788,7 @@ function renderWorkspace() {
     campaignContextState,
   )
   renderContentPreflight()
+  renderApprovalPanel()
   manageCampaignAudienceButton.disabled = isCreatingCampaign || !activeCampaign
 
   if (isCreatingCampaign) {
@@ -2776,6 +2832,12 @@ function saveCampaignContentState(campaignId, updates) {
     if ('requireSuppressionList' in updates) {
       requireSuppressionList = Boolean(updates.requireSuppressionList)
     }
+    if ('approvalHistory' in updates) {
+      approvalHistory = cloneApprovalHistory(updates.approvalHistory)
+    }
+    if ('approvalReviewerLabel' in updates) {
+      approvalReviewerLabel = String(updates.approvalReviewerLabel ?? '')
+    }
   }
 }
 
@@ -2792,8 +2854,10 @@ function runContentPreflight() {
   if (isCreatingCampaign || !activeCampaignId) return
   const campaign = getCampaign(workspace, activeCampaignId)
   if (!campaign || campaign.archived) return
+  recordSnapshotForCampaignState(campaign.id)
   const state = getContextStateForCampaign(campaign.id)
   const draft = cloneContentDraft(state.contentDraft)
+  const currentVersion = getCurrentReviewVersion(state.reviewHistory)
   const result = evaluateContentPreflight({
     content: {
       subject: draft.subject,
@@ -2806,8 +2870,13 @@ function runContentPreflight() {
     },
     campaignTrackingId: campaign.trackingId,
   })
-  saveCampaignContentState(campaign.id, { contentPreflight: result })
-  renderContentPreflight({ syncInputs: false })
+  saveCampaignContentState(campaign.id, {
+    contentPreflight: {
+      ...result,
+      reviewVersionId: currentVersion?.versionId ?? null,
+    },
+  })
+  refreshPreflightUI()
 }
 
 const PREFLIGHT_STATUS_LABELS = {
@@ -2910,6 +2979,32 @@ function renderPreflightGates(gateResult) {
   }
 }
 
+function getReplacementPendingFlags(campaignId) {
+  const active = campaignId === activeContextKey
+  return {
+    audienceReplacementPending:
+      active && (audienceReadPending || Boolean(pendingMapping)),
+    suppressionReplacementPending:
+      active &&
+      (suppressionReadPending ||
+        Boolean(suppressionPreview) ||
+        suppressionErrorLocked),
+  }
+}
+
+function getPreflightGateResult(campaignId, state) {
+  const pending = getReplacementPendingFlags(campaignId)
+  return evaluatePreflightGates({
+    currentAnalysis: state.currentAnalysis ?? null,
+    activeSuppressionList: state.activeSuppressionList ?? null,
+    activeSuppressionSummary: state.activeSuppressionSummary ?? null,
+    requireSuppressionList: Boolean(state.requireSuppressionList),
+    audienceReplacementPending: pending.audienceReplacementPending,
+    suppressionReplacementPending: pending.suppressionReplacementPending,
+    historicalEvidence: getHistoricalPreflightEvidence(state),
+  })
+}
+
 function renderContentPreflight({ syncInputs = true } = {}) {
   const campaign = activeCampaignId
     ? getCampaign(workspace, activeCampaignId)
@@ -2956,21 +3051,7 @@ function renderContentPreflight({ syncInputs = true } = {}) {
     )
   }
 
-  const gateResult = evaluatePreflightGates({
-    currentAnalysis: state.currentAnalysis ?? null,
-    activeSuppressionList: state.activeSuppressionList ?? null,
-    activeSuppressionSummary: state.activeSuppressionSummary ?? null,
-    requireSuppressionList: Boolean(state.requireSuppressionList),
-    audienceReplacementPending:
-      activeCampaignId === activeContextKey &&
-      (audienceReadPending || Boolean(pendingMapping)),
-    suppressionReplacementPending:
-      activeCampaignId === activeContextKey &&
-      (suppressionReadPending ||
-        Boolean(suppressionPreview) ||
-        suppressionErrorLocked),
-    historicalEvidence: getHistoricalPreflightEvidence(state),
-  })
+  const gateResult = getPreflightGateResult(campaign.id, state)
   renderPreflightGates(gateResult)
 
   contentPreflightTracking.textContent = campaign.trackingId
@@ -2993,21 +3074,29 @@ function renderContentPreflight({ syncInputs = true } = {}) {
     return
   }
 
-  const stale = isPreflightResultStale(preflight, {
-    content: {
-      subject: draft.subject,
-      previewText: draft.previewText,
-      body: draft.body,
-    },
-    policy: {
-      allowedHosts: draft.allowedHostsInput,
-      requiredUtmTags: draft.requiredUtmTagsInput,
-    },
-    campaignTrackingId: campaign.trackingId,
-  })
+  const stale =
+    isPreflightResultStale(preflight, {
+      content: {
+        subject: draft.subject,
+        previewText: draft.previewText,
+        body: draft.body,
+      },
+      policy: {
+        allowedHosts: draft.allowedHostsInput,
+        requiredUtmTags: draft.requiredUtmTagsInput,
+      },
+      campaignTrackingId: campaign.trackingId,
+    }) ||
+    preflight.reviewVersionId !==
+      (getCurrentReviewVersion(state.reviewHistory)?.versionId ?? null)
+  contentPreflightStale.hidden = !stale
+  const currentVersionId =
+    getCurrentReviewVersion(state.reviewHistory)?.versionId ?? null
   contentPreflightStale.hidden = !stale
   contentPreflightStale.textContent = stale
-    ? 'Content, policy, or campaign tracking ID changed since the last check. Rerun checks to update findings.'
+    ? preflight.reviewVersionId !== currentVersionId
+      ? `Content preflight results were run for review version ${preflight.reviewVersionId || '(none)'}, but the current version is ${currentVersionId || '(none)'}. Rerun checks to update findings and approval readiness.`
+      : 'Content, policy, or campaign tracking ID changed since the last check. Rerun checks to update findings.'
     : ''
 
   const summary = preflight.summary
@@ -3037,6 +3126,190 @@ function renderContentPreflight({ syncInputs = true } = {}) {
   for (const finding of preflight.findings) {
     contentPreflightFindings.append(createPreflightFindingElement(finding))
   }
+}
+
+function renderApprovalPanel({ syncInputs = true } = {}) {
+  const campaign = activeCampaignId
+    ? getCampaign(workspace, activeCampaignId)
+    : null
+  const available = Boolean(
+    campaign && !campaign.archived && !isCreatingCampaign,
+  )
+  approvalEmpty.hidden = available
+  approvalContent.hidden = !available
+  if (!available) {
+    approvalEmpty.textContent = isCreatingCampaign
+      ? 'Save the campaign to create its first review version before approval.'
+      : 'Select a saved campaign to review its current version for approval.'
+    approvalCurrentVersion.textContent = ''
+    approvalStatus.textContent = ''
+    approvalStatus.dataset.approved = 'false'
+    approvalReviewerLabelInput.value = ''
+    approveVersionButton.disabled = true
+    approvalUnavailable.hidden = true
+    approvalUnavailableReasons.replaceChildren()
+    approvalHistoryList.replaceChildren()
+    approvalHistoryEmpty.textContent =
+      'No simulated approvals recorded for this campaign yet.'
+    approvalHistoryEmpty.hidden = false
+    return
+  }
+
+  const state = getContextStateForCampaign(campaign.id)
+  const draft = cloneContentDraft(state.contentDraft)
+  const currentVersion = getCurrentReviewVersion(state.reviewHistory)
+  const approvalHistoryValue =
+    state.approvalHistory ?? createApprovalHistory()
+  if (syncInputs) {
+    approvalReviewerLabelInput.value = state.approvalReviewerLabel ?? ''
+  }
+  const reviewerLabel = syncInputs
+    ? state.approvalReviewerLabel ?? ''
+    : approvalReviewerLabelInput.value
+  const pending = getReplacementPendingFlags(campaign.id)
+  const existingApproval = currentVersion
+    ? getApprovalForVersion(approvalHistoryValue, currentVersion.versionId)
+    : null
+  const readiness = evaluateApprovalReadiness({
+    campaign,
+    currentVersion,
+    contentDraft: draft,
+    requireSuppressionList: Boolean(state.requireSuppressionList),
+    contentPreflight: state.contentPreflight ?? null,
+    gateResult: getPreflightGateResult(campaign.id, state),
+    audienceReplacementPending: pending.audienceReplacementPending,
+    suppressionReplacementPending: pending.suppressionReplacementPending,
+    reviewerLabel,
+    existingApproval,
+  })
+
+  approvalCurrentVersion.textContent = currentVersion
+    ? `Current review version: ${currentVersion.versionId}`
+    : 'No review version recorded yet.'
+  if (existingApproval) {
+    const currentStateApproved = readiness.prerequisitesSatisfied
+    approvalStatus.dataset.approved = currentStateApproved ? 'true' : 'false'
+    if (currentStateApproved) {
+      approvalStatus.textContent = `Current state matches the simulated approval for version ${existingApproval.versionId} by ${existingApproval.reviewerLabel}. Reviewer label is not verified.`
+    } else {
+      approvalStatus.textContent = `Current state is not approved. Version ${existingApproval.versionId} retains a historical simulated approval by ${existingApproval.reviewerLabel} at ${existingApproval.approvedAt}, but the current state cannot be approved until the reasons below are resolved.`
+    }
+  } else if (currentVersion) {
+    approvalStatus.dataset.approved = 'false'
+    approvalStatus.textContent = `Current version ${currentVersion.versionId} is not approved. Fresh approval is required for this version.`
+  } else {
+    approvalStatus.dataset.approved = 'false'
+    approvalStatus.textContent =
+      'Approval requires a saved review version and passing checks.'
+  }
+
+  const displayReasons = existingApproval
+    ? readiness.prerequisitesSatisfied
+      ? readiness.reasons.filter((reason) =>
+          reason.includes('already has a simulated approval'),
+        )
+      : readiness.prerequisiteReasons
+    : readiness.reasons
+  approveVersionButton.disabled = !readiness.available
+  approvalUnavailable.hidden = displayReasons.length === 0
+  approvalUnavailableReasons.replaceChildren()
+  for (const reason of displayReasons) {
+    const item = document.createElement('li')
+    item.textContent = reason
+    approvalUnavailableReasons.append(item)
+  }
+
+  approvalHistoryList.replaceChildren()
+  const approvals = approvalHistoryValue.approvals ?? []
+  approvalHistoryEmpty.hidden = approvals.length > 0
+  approvalHistoryEmpty.textContent =
+    'No simulated approvals recorded for this campaign yet.'
+  for (const approval of approvals) {
+    const item = document.createElement('li')
+    item.className = 'approval-history-item'
+    item.dataset.approvalId = approval.approvalId
+    item.dataset.versionId = approval.versionId
+    const title = document.createElement('p')
+    title.className = 'approval-history-title'
+    title.textContent = `${approval.simulatedLabel ?? SIMULATED_APPROVAL_LABEL} · ${approval.versionId} · Reviewer: ${approval.reviewerLabel}`
+    const meta = document.createElement('p')
+    meta.className = 'approval-history-meta'
+    const counts = approval.audienceCounts ?? {}
+    const displayCount = (value) =>
+      value === null || value === undefined ? '—' : String(value)
+    meta.textContent = `Approved ${approval.approvedAt} · ${displayCount(counts.total)} accepted · ${displayCount(counts.eligible)} eligible · ${displayCount(counts.excluded)} excluded · ${displayCount(counts.readiness)}% readiness · ${approval.rulesetVersion || 'no ruleset'} · ${formatSuppressionSnapshot(approval.suppression)} · Simulated local approval; reviewer label not verified.`
+    const details = document.createElement('details')
+    details.className = 'approval-check-details'
+    const summary = document.createElement('summary')
+    summary.textContent = `Recorded check outcomes (${approval.checkOutcomes.length})`
+    const list = document.createElement('ul')
+    list.className = 'approval-check-list'
+    for (const check of approval.checkOutcomes) {
+      const checkItem = document.createElement('li')
+      const scopeLabel = check.scope === 'gate' ? 'Gate' : 'Content'
+      checkItem.textContent = `${scopeLabel} · ${check.label}: ${PREFLIGHT_STATUS_LABELS[check.status] ?? check.status} — ${check.message}`
+      list.append(checkItem)
+    }
+    details.append(summary, list)
+    item.append(title, meta, details)
+    approvalHistoryList.append(item)
+  }
+}
+
+function approveCurrentVersion() {
+  if (isCreatingCampaign || !activeCampaignId) return
+  const campaign = getCampaign(workspace, activeCampaignId)
+  if (!campaign || campaign.archived) return
+  const state = getContextStateForCampaign(campaign.id)
+  const currentVersion = getCurrentReviewVersion(state.reviewHistory)
+  if (!currentVersion) {
+    renderApprovalPanel({ syncInputs: false })
+    return
+  }
+  const draft = cloneContentDraft(state.contentDraft)
+  const pending = getReplacementPendingFlags(campaign.id)
+  const existingApproval = getApprovalForVersion(
+    state.approvalHistory,
+    currentVersion.versionId,
+  )
+  const reviewerLabel = approvalReviewerLabelInput.value
+  const readiness = evaluateApprovalReadiness({
+    campaign,
+    currentVersion,
+    contentDraft: draft,
+    requireSuppressionList: Boolean(state.requireSuppressionList),
+    contentPreflight: state.contentPreflight ?? null,
+    gateResult: getPreflightGateResult(campaign.id, state),
+    audienceReplacementPending: pending.audienceReplacementPending,
+    suppressionReplacementPending: pending.suppressionReplacementPending,
+    reviewerLabel,
+    existingApproval,
+  })
+  if (!readiness.available) {
+    renderApprovalPanel({ syncInputs: false })
+    return
+  }
+  const result = recordVersionApproval(
+    state.approvalHistory ?? createApprovalHistory(),
+    {
+      campaignId: campaign.id,
+      versionId: currentVersion.versionId,
+      reviewerLabel,
+      approvedAt: new Date().toISOString(),
+      versionSnapshot: currentVersion,
+      checkOutcomes: readiness.checkOutcomes,
+    },
+  )
+  if (!result.ok) {
+    renderApprovalPanel({ syncInputs: false })
+    return
+  }
+  saveCampaignContentState(campaign.id, {
+    approvalHistory: result.history,
+    approvalReviewerLabel: reviewerLabel,
+  })
+  renderWorkspace()
+  workspaceStatus.textContent = `${SIMULATED_APPROVAL_LABEL} recorded for ${campaign.id} version ${currentVersion.versionId}.`
 }
 
 function refreshPreflightUI() {
@@ -3239,6 +3512,14 @@ for (const [field, input] of Object.entries(contentInputs)) {
     if (!campaign || campaign.archived) return
     updateCampaignContentDraft(campaign.id, field, input.value)
     renderContentPreflight({ syncInputs: false })
+    renderApprovalPanel({ syncInputs: false })
+  })
+  input.addEventListener('change', () => {
+    if (isCreatingCampaign || !activeCampaignId) return
+    const campaign = getCampaign(workspace, activeCampaignId)
+    if (!campaign || campaign.archived) return
+    recordSnapshotForCampaignState(campaign.id)
+    refreshPreflightUI()
   })
 }
 
@@ -3249,9 +3530,21 @@ requireSuppressionListCheckbox.addEventListener('change', () => {
   saveCampaignContentState(campaign.id, {
     requireSuppressionList: requireSuppressionListCheckbox.checked,
   })
-  renderContentPreflight({ syncInputs: false })
+  recordSnapshotForCampaignState(campaign.id)
+  refreshPreflightUI()
 })
 
+approvalReviewerLabelInput.addEventListener('input', () => {
+  if (isCreatingCampaign || !activeCampaignId) return
+  const campaign = getCampaign(workspace, activeCampaignId)
+  if (!campaign || campaign.archived) return
+  saveCampaignContentState(campaign.id, {
+    approvalReviewerLabel: approvalReviewerLabelInput.value,
+  })
+  renderApprovalPanel({ syncInputs: false })
+})
+
+approveVersionButton.addEventListener('click', approveCurrentVersion)
 rerunContentPreflightButton.addEventListener('click', runContentPreflight)
 
 renderSuppressionPanel()

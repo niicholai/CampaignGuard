@@ -23,6 +23,7 @@ clears all app-managed state.
 | Campaign metadata and workspace lists | Page memory in the workspace | Versioned metadata fields are name, objective, loan product, audience type, planned send date, and campaign tracking ID. Owner label, notes, and archive status are outside version history. |
 | Campaign audience context: accepted import, mapping preset, suppression list, rules, comparison baseline, corrections, duplicate decisions, filters/search/page, segment selection | Page memory keyed by stable campaign ID | Aggregate evidence only enters history; raw recipient rows, raw CSV, suppression entries, correction values, and source mappings stay out of snapshots. |
 | Campaign preflight: content subject/preview/body, allowed-host and required-UTM policy inputs, per-campaign suppression-list requirement, content check results, and audience/suppression gate results | Page memory keyed by stable campaign ID; gate results are derived from the campaign's current evaluated audience context | Not included in review snapshots; content, policy, requirement setting, and findings/gate state clear on reload. |
+| Campaign version approvals: simulated approval records with reviewer label, timestamp, check outcomes, aggregate audience counts, and ruleset/suppression references | Page memory keyed by stable campaign ID; bound to immutable review version IDs | Contains no recipient rows, raw CSV, suppression entries, or correction values; approvals clear on reload together with workspace, audiences, and version history. |
 | Review history and last accepted audience evidence | Page memory keyed by campaign ID | Immutable versions store copied review fields, import reference, effective audience revision, aggregate accepted/eligible/excluded counts, evaluated suppression version/state, evaluated ruleset version, and capture time. |
 | Generated CSV downloads | User's browser download location, outside the app | Reload leaves saved files untouched. CampaignGuard does not manage or automatically re-import them. |
 
@@ -56,7 +57,8 @@ clears all app-managed state.
 - **Page reload:** Clears workspace metadata, active and archived campaigns,
   every campaign and standalone audience context, saved session mapping presets,
   suppression lists, corrections, duplicate decisions, comparison baselines,
-  campaign content drafts and preflight findings, and all review history. It does not delete files the user already downloaded.
+  campaign content drafts and preflight findings, simulated version approvals,
+  and all review history. It does not delete files the user already downloaded.
 
 ## Downloads versus app session data
 

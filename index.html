@@ -1200,6 +1200,68 @@
             </div>
           </section>
           <section
+            id="approval-panel"
+            class="panel workspace-approval-panel"
+            aria-labelledby="approval-heading"
+          >
+            <h2 id="approval-heading">Version approval</h2>
+            <p class="muted-message">
+              Approvals are simulated and session-only. Reviewer labels are not
+              verified; approvals bind to a review version and clear on reload.
+              Review export and demo reset are later milestones.
+            </p>
+            <p id="approval-empty" class="muted-message">
+              Select a saved campaign to review its current version for
+              approval.
+            </p>
+            <div id="approval-content" hidden>
+              <p id="approval-current-version" class="review-history-current"></p>
+              <p
+                id="approval-status"
+                class="approval-status"
+                role="status"
+                aria-live="polite"
+              ></p>
+              <label
+                class="field-label approval-reviewer-field"
+                for="approval-reviewer-label"
+              >
+                Reviewer label (required)
+                <input
+                  id="approval-reviewer-label"
+                  name="approvalReviewerLabel"
+                  type="text"
+                  autocomplete="off"
+                />
+              </label>
+              <div class="approval-actions">
+                <button
+                  id="approve-version"
+                  class="button primary"
+                  type="button"
+                  disabled
+                >
+                  Approve reviewed version
+                </button>
+              </div>
+              <div id="approval-unavailable">
+                <h3>Why approval is unavailable</h3>
+                <ul
+                  id="approval-unavailable-reasons"
+                  class="approval-reasons"
+                ></ul>
+              </div>
+              <h3>Approval history (simulated)</h3>
+              <p id="approval-history-empty" class="muted-message">
+                No simulated approvals recorded for this campaign yet.
+              </p>
+              <ul
+                id="approval-history-list"
+                class="approval-history-list"
+              ></ul>
+            </div>
+          </section>
+          <section
             id="review-history-panel"
             class="panel workspace-history-panel"
             aria-labelledby="review-history-heading"
