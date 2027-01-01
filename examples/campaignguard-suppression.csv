@@ -1,0 +1,5 @@
+email,reason
+KENJI.MORI@example.test,Requested opt-out
+hiro.tanaka@example.test,Hard bounce
+ava.patel@example.test,Do not contact
+unmatched@example.test,Unknown contact

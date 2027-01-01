@@ -3,7 +3,10 @@ export const ISSUE = {
   INVALID_EMAIL: 'Invalid email',
   DUPLICATE_EMAIL: 'Duplicate email',
   MISSING_FIRST_NAME: 'Missing first name',
+  MISSING_ACQUISITION_SOURCE: 'Missing acquisition source',
   CONSENT_NOT_CONFIRMED: 'Marketing consent not confirmed',
+  SUPPRESSED: 'Suppressed',
+  EXCLUDED_BY_DUPLICATE_REVIEW: 'Excluded by duplicate review',
 }
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -20,7 +23,8 @@ export function isValidEmail(value) {
   return EMAIL_PATTERN.test(text(value).trim())
 }
 
-export function validateRecords(records) {
+export function validateRecords(records, options = {}) {
+  const requireSource = Boolean(options.requireSource)
   const emailCounts = new Map()
   for (const record of records) {
     const email = normalizeEmail(record.values.email)
@@ -50,6 +54,13 @@ export function validateRecords(records) {
 
     if (text(record.values.first_name).trim() === '') {
       issues.push(ISSUE.MISSING_FIRST_NAME)
+    }
+
+    if (
+      requireSource &&
+      text(record.values.source).trim() === ''
+    ) {
+      issues.push(ISSUE.MISSING_ACQUISITION_SOURCE)
     }
 
     if (text(record.values.marketing_consent).trim().toLowerCase() !== 'yes') {

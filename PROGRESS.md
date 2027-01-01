@@ -1,6 +1,6 @@
 # CampaignGuard progress
 
-All planned milestones (M1–M9) are complete.
+M1–M20 are complete and reviewed locally. Phase 2 closes with the session-only retention decision.
 
 | Milestone | Status | Evidence |
 | --- | --- | --- |
@@ -13,6 +13,19 @@ All planned milestones (M1–M9) are complete.
 | M7 — Downloadable validation reports | Done | Report serialization, UI wiring, tests, build, and 1,000-record browser download checks passed. |
 | M8 — Campaign selection by interest and source | Done | 39 tests, build, release-fix browser checks, mobile/keyboard checks, and README demo steps completed. |
 | M9 — Validation search and pagination | Done | Search/pagination modules, 45 passing tests, build, 1,000-record browser checks, report-scope verification, mobile/keyboard checks, and README updates completed. |
+| M10 — CSV preview and manual field mapping | Done (reviewed locally) | 53 tests, build, browser mapping checks, and independent fixture/export verification passed. |
+| M11 — Mapping presets, import metadata, and templates | Done (reviewed locally) | 61 tests, build, preset and template checks, and recorded browser checks passed. |
+| M12 — Audience reconciliation | Done (reviewed locally) | 66 tests, build, browser checks, and independent disposition/export parity checks passed. |
+| M13A — Email suppression CSV | Done (reviewed locally) | 75 tests, build, browser lifecycle evidence, and independent matching/export checks passed. |
+| M13B — Contact-ID suppression | Done (reviewed locally) | 82 tests, build, browser evidence, and independent conflict/export verification passed. |
+| M14 — Audience comparison | Done (reviewed locally) | 86 tests, build, browser evidence, and independent matching and export-parity checks passed. |
+| M15A — Controlled field corrections | Done (reviewed locally) | 93 tests, build, browser checks, and independent verification of the untouched newline regression passed. |
+| M15B — Duplicate-group review | Done (reviewed locally) | 98 tests, build, browser evidence, and independent retain/export and invalidation checks passed. |
+| M16 — Versioned rule configuration | Done (reviewed locally) | 104 tests, build, browser evidence, and independent ruleset and decision-invalidation checks passed. |
+| M17 — Transient campaign workspace | Done (reviewed locally) | 110 tests, build, browser evidence, and independent campaign identity and archive/restore checks passed. |
+| M18 — Workspace audience isolation | Done (reviewed locally) | 113 tests, build, context isolation, and independent browser verification of both review fixes passed. |
+| M19 — Review snapshots and diffs | Done (reviewed locally) | 123 tests, build, and independent browser verification of policy-evidence pairing after cancelled or rejected replacements passed. |
+| M20 — Retention decision | Done (reviewed locally) | [RETENTION.md](RETENTION.md), README, 123 tests, production build, source inspection, and recorded browser evidence reviewed. |
 
 ## M1 — Scaffold (Done)
 
@@ -260,9 +273,424 @@ All milestones M1–M5 are Done. No open blockers.
 - Keyboard focus reached **Search flagged records** and native controls remained keyboard accessible.
 - Changes left local for review (not committed).
 
+## Expanded roadmap baseline
+
+- Confirmed local `HEAD`, GitHub `main`, and successful Pages run `53002853496` at `9cd33ca`. The live page served the M9 controls and compiled asset references. No tags were present at audit time.
+- Independently ran all 45 tests, the production build, and fixture/export checks. Results and proposed release controls are recorded in [ENHANCEMENT_PLAN.md](ENHANCEMENT_PLAN.md).
+
+## M10 — CSV preview and manual field mapping (Done, local review)
+
+### Branch and scope
+
+- Created local branch `feature/m10-csv-mapping` from baseline commit `9cd33ca` and preserved existing local documentation changes.
+- Kept standard four-header CSV imports direct; alternate-header files open a mapping review instead of immediate validation. No push, merge, or deployment performed.
+
+### Changes
+
+- Split structural parsing into `parseCsvStructure` in `src/csv.js`, exposing trimmed headers, one-based source records, BOM/quoted-field/line-ending handling, duplicate-header and field-count checks while preserving `parseCsv` and `analyzeCsv` contracts.
+- Added `src/mapping.js` with suggested canonical matches, `validateMapping` for missing/reused/unknown columns, and `mapCsvRecords` to produce canonical records while preserving original values and record numbers.
+- Extended `src/pipeline.js` with `analyzeParsedStructure` and `analyzeMappedCsv`; mapped records reuse existing validation, metrics, segmentation, eligibility export, and report serialization without CSV reprocessing.
+- Added the mapping review panel in `index.html`/`src/main.js`: labeled selects for four required fields plus optional source, an Apply mapping gate, Cancel, up to five preview records with source record numbers, text-only rendering, and disabled existing downloads while review is pending.
+- New file, Cancel, failed import, or **Load demo** discards any pending mapping; stale reads remain guarded.
+- Added synthetic fixture `examples/campaignguard-alternate-headers.csv` (Contact Email, Given Name, Opt-In, Interest, Acquisition channel) with expected results documented below.
+- Added `test/mapping.test.js` covering alternate headers, missing/reused mappings, duplicate source headers, malformed rows, BOM/Unicode, embedded newlines, record/value preservation, canonical-equivalent outcomes, and import/export parity for both original fixtures.
+
+### Alternate fixture expectations
+
+- Mapping: `email` → `Contact Email`, `first_name` → `Given Name`, `marketing_consent` → `Opt-In`, `loan_interest` → `Interest`, optional `source` → `Acquisition channel`.
+- Expected: 7 total records, 2 eligible, 5 flagged, 29% readiness; segments Bridge 1, Rental 1, Construction 0, Unsegmented 0.
+- Expected flagged report rows: record 1 (Duplicate email), 3 (Missing first name), 4 (Duplicate email), 5 (Invalid email | Marketing consent not confirmed), 6 (Missing email).
+- Expected eligible export: Liam (row 2) then Priya (row 7), four canonical columns in source order.
+
+### Checks run
+
+- `npm test` — passed: 9 files, 53 tests (including fixture parity and mapped/canonical equivalence).
+- `npm run build` — passed.
+- Browser (Orca built-in browser at `http://localhost:5173/`) with the alternate fixture:
+  - Upload opened the mapping panel with a five-record preview and source record numbers; export/report/segment downloads were disabled.
+  - A reused assignment showed `First name reuses the column already mapped to Email.` with Apply disabled.
+  - Completed the mapping and applied it: 7 total, 2 eligible, 5 flagged, 29% readiness; segments Bridge 1/Rental 1; issue rows 1, 3, 4, 5, 6 with expected labels; export/report enabled.
+  - Cancel discarded the pending mapping, hid the panel, returned to the initial state, and kept downloads disabled.
+  - Replacing a pending mapping with **Load demo** hid the mapping panel and loaded the demo (10/4/6/40%) with downloads enabled.
+- Existing fixtures: browser confirmed the 1,000-record sample still imports directly with 1000/800/200/80%, 200 of 200 flagged records across eight pages; unit parity tests confirm demo 4 eligible/6 flagged and sample 800 eligible/200 flagged exports remain unchanged.
+- Keyboard/mobile: at 390px viewport no horizontal page overflow (`scrollWidth` 390 = `clientWidth` 390), all mapping selects and Apply/Cancel were visible, and keyboard focus reached `map-email`.
+- Independent review — all 53 tests and the production build passed with `--configLoader runner`. The alternate fixture produced 7 total, 2 eligible, 5 flagged, and 29% readiness. Confirmed the mapped export order, report source numbers, preservation of the original consent value, and unchanged metrics for both canonical fixtures. No release blockers found.
+
+## M11 — Mapping presets, import metadata, and templates (Done, local review)
+
+### Changes
+
+- Added `src/presets.js` with the bundled synthetic CRM preset (`Contact Email, Given Name, Opt-In, Interest, Acquisition channel`) and ordered, trimmed, case-sensitive header compatibility checks with changed/missing/reordered messages.
+- Added mapping-review preset controls: bundled preset, session mapping saved explicitly in memory, and a compatibility status region. Compatible presets fill selectors without applying the import; incompatible presets leave current assignments untouched and require review before Apply mapping.
+- Added `src/import-metadata.js` for unique local import IDs (`import-N`), schema version `1.0`, accepted timestamp, source (`file`/`demo`), filename, headers, mapping metadata, and record count. Metadata is displayed as a compact line and only created for accepted direct, demo, or mapped imports.
+- Extended optional mapping support to `contact_id`; direct imports retain the optional `contact_id` column, mapped imports can map it, raw ID text is preserved, missing IDs remain absent, and eligibility/duplicate/export schemas are unchanged.
+- Added `src/template.js` and **Download template** for `campaignguard-audience-template.csv` with `email,first_name,marketing_consent,loan_interest,source,contact_id` and one synthetic row.
+- Added `src/encoding.js` and switched file reads to `arrayBuffer()` + fatal UTF-8 decoding. Valid UTF-8/BOM is accepted; invalid bytes show `The selected file is not valid UTF-8. Re-export it as UTF-8 and try again.` with old results/downloads cleared.
+- Added tests in `test/presets.test.js`, `test/encoding.test.js`, `test/metadata.test.js`, and extended `test/mapping.test.js` for contact IDs, presets, and template parity.
+
+### Checks run
+
+- `npm test` — passed: 12 files, 61 tests.
+- `npm run build` — passed.
+- Browser (Orca built-in browser at `http://localhost:5173/`) with `examples/campaignguard-alternate-headers.csv`:
+  - Selecting **Synthetic CRM export** filled all required/source selectors, kept the mapping panel open with downloads disabled, and required explicit **Apply mapping**.
+  - Saving the mapping created the page-session preset option; uploading the fixture again and selecting the saved preset reused the assignments successfully.
+  - Applying the mapped import showed 7/2/5/29% and metadata `import-1 · schema 1.0 · campaignguard-alternate-headers.csv · mapped`.
+- Preset mismatch: uploading a reordered-header CSV and choosing the bundled preset showed `...not compatible... headers are present but in a different order. Current assignments were left unchanged.` and preserved the existing selector assignments.
+- Template: downloaded `campaignguard-audience-template.csv` (headers plus synthetic row), then imported it directly with 1 total / 1 eligible / 0 flagged / 100% readiness and metadata `import-2 · schema 1.0 · campaignguard-audience-template.csv`.
+- Invalid UTF-8: uploading invalid bytes showed `Import failed: The selected file is not valid UTF-8. Re-export it as UTF-8 and try again.`, hid metadata, cleared the dashboard, and disabled exports. Uploading the valid template recovered to an accepted import with the next metadata ID.
+- Reload: reloading reset to the initial state with metadata hidden and downloads disabled; the session-saved mapping was gone, leaving only the bundled preset.
+- Existing fixtures still imported directly: demo 10/4/6/40% (`demo dataset`) and 1,000-record sample 1000/800/200/80% with mapping panel hidden; unit parity tests keep alternate and canonical outcomes aligned.
+- Narrow viewport 390px: mapping preset/save/contact-id controls fit with no horizontal page overflow (`scrollWidth` 390 = `clientWidth` 390).
+- Changes remain local on `feature/m10-csv-mapping`; no push, merge, or deployment performed.
+- Independent review — all 61 tests and the production build passed with `--configLoader runner`. Confirmed preset compatibility for the exact header order and rejection of reordered headers, valid BOM/Unicode and invalid UTF-8 handling, template import, and unchanged fixture eligibility. No release blockers found.
+
+## M12 — Audience reconciliation (Done, local review)
+
+### Changes
+
+- Added `src/reconciliation.js` with stable disposition IDs (`eligible`, `consent_not_confirmed`, `invalid_required_data`, `duplicate_email`, `needs_review`), approved precedence, per-record primary disposition, exclusive totals, and separate overlapping issue counts.
+- Precedence implemented as approved: Eligible; otherwise Consent not confirmed, Invalid or missing required contact data, Duplicate email, then Needs review fallback (still ineligible). Existing eligibility remains the authority for export/readiness.
+- Added compact **Audience reconciliation** panel showing accepted-row accounting, exclusive primary disposition counts, overlapping issue counts, and a visible precedence note; relabeled the readiness card **Readiness (eligibility)**.
+- Kept issue filters, search, pagination, campaign selection, eligible export, and report formats unchanged; reconciliation totals are dataset-wide and recomputed only for a newly accepted import.
+- Added `test/reconciliation.test.js` covering all buckets, precedence, fallback, empty imports, fixture totals, the sum invariant, and unchanged export eligibility.
+
+### Checks run
+
+- `npm test` — passed: 13 files, 66 tests.
+- `npm run build` — passed.
+- Browser (Orca built-in browser at `http://localhost:5173/`):
+  - Bundled demo: `10 accepted records...`; dispositions Eligible 4, Consent not confirmed 3, Invalid or missing required contact data 1, Duplicate email 2, Needs review 0 (sum 10). Overlapping issues shown separately.
+  - 1,000-record sample: dispositions Eligible 800, Consent 90, Invalid/missing 60, Duplicate 50, Needs review 0 (sum 1,000). Applying Duplicate filter, paging, and searching left all disposition/issue counts and metrics unchanged.
+  - Sample eligible export still downloaded 800 data rows with the four eligible columns.
+  - Alternate fixture (mapped): dispositions Eligible 2, Consent 1, Invalid/missing 2, Duplicate 2, Needs review 0 (sum 7); record 5 still displayed both `Invalid email` and `Marketing consent not confirmed` labels while accounted under Consent not confirmed.
+  - Header-only accepted import showed zero counts across every disposition and issue bucket (`0 accepted records; no rows to reconcile.`).
+  - Failed structural import showed the error, hid the dashboard and metadata, and disabled export (outside accepted totals).
+- Changes left local on `feature/m10-csv-mapping` for review; no push, merge, or deployment performed.
+- Independent review — all 66 tests and the production build passed with `--configLoader runner`. Independently confirmed that all three fixture totals reconcile and that each eligible export row count matches its eligible disposition count. The 1,000-record export still contains 800 rows.
+
+## M13A — Email suppression CSV (Done, local review)
+
+### Changes
+
+- Added `src/suppression.js` with list parsing, optional reasons, unique normalized email tracking, whole-list rejection for blank/invalid emails, `contact_id` rejection, matching across every audience row, and effective analysis recomputation from the validated base.
+- Added `examples/campaignguard-suppression.csv` with `KENJI.MORI@example.test`, `hiro.tanaka@example.test`, `ava.patel@example.test`, and `unmatched@example.test`, including reasons.
+- Added **Suppressed** issue label and primary disposition; suppressed rows retain original issues while becoming ineligible. Eligible export, segment export, issue reports, filters, readiness, and reconciliation all derive from the same effective records.
+- Wired suppression picker, preview (up to five source rows), Apply, Cancel, Dismiss, shared pending/preview/error locks, stale-read guards, and separate UTF-8 decoding.
+- Active list state remains in memory across audience imports; audience failures preserve the list; failed replacements keep the prior list and disable downloads until Dismiss/retry; header-only lists show `Active list is empty` and clear matches; initial state shows `No suppression list imported`.
+- Corrected regression expectations: Ava-only suppression leaves 4 eligible demo contacts; Maya-only suppression leaves 2 eligible alternate-fixture contacts. Both pairs show Suppressed primary disposition and retain Duplicate email.
+- Preserved existing ineligibility for unmatched records, including the M12 Needs review fallback.
+- Added/updated `test/suppression.test.js` and related disposition/filter expectations.
+
+### Checks run
+
+- `npm test` — passed: 14 files, 75 tests.
+- `npm run build` — passed.
+- Browser (Orca built-in browser at `http://localhost:5173/`) with demo + suppression fixture:
+  - Preview showed filename and four source rows; downloads were disabled until a decision.
+  - Applied list showed `Suppression list v1 ... 4 unique addresses · 3 matched unique addresses · 1 unmatched address · 4 suppressed rows`; demo metrics became 10 total / 3 eligible / 7 flagged / 30%; dispositions Suppressed 4, Eligible 3, Consent 2, Invalid/missing 1, Duplicate 0; row labels retained Duplicate/consent issues alongside Suppressed.
+  - Full eligible export contained exactly 3 data rows and excluded Kenji, Hiro, and Ava; Bridge + event showed zero matches and disabled segment export; Construction + event exported one eligible Carol row.
+  - Rejected replacement (`not-an-email`) showed `Suppression list rejected: Record 1: email is invalid.`, preserved active list v1 and its metrics, disabled all three downloads, and Dismiss restored downloads with v1 still active.
+  - Paused replacement read kept all downloads disabled and active list preserved; preview Cancel restored downloads with prior list unchanged.
+  - Header-only empty list export/apply displayed `Active list is empty`, restored demo to 4 eligible, and cleared Suppressed issues/disposition matches.
+  - Audience import failure hid results but preserved active suppression list v3 and reasons.
+  - Narrow viewport 390px had no horizontal overflow; keyboard focus reached **Import suppression list**.
+- Changes remain local on `feature/m10-csv-mapping`; no push, merge, or deployment performed.
+- Independent review — confirmed all 75 tests and the production build with `--configLoader runner`. Independently verified three matched addresses, one unmatched address, four suppressed audience rows, three eligible export rows, zero Bridge + event matches, invalid-list rejection, and restoration to four eligible on empty replacement. Reviewed the picker handlers and the shared download locks against the recorded browser checks.
+
+## M13B — Contact-ID suppression (Done, local review)
+
+### Changes
+
+- Extended `src/suppression.js` to accept `email`, `contact_id`, or both headers plus optional `reason`; rows require at least one nonblank identifier and invalid supplied emails reject the whole file. IDs are trimmed, case-sensitive, leading-zero preserving; raw values remain preserved.
+- Added `analyzeSuppressionMatches` with conservative key matching: union of email/ID matches, exact trimmed ID matching, missing IDs never matching, two-key conflict detection when both identifiers match different record sets, ambiguous-ID conflict when an ID matches multiple audience rows, and unmatched rows when neither key matches.
+- Suppression now suppresses the full matched union; conflicts never pick an identity or restore eligibility. Primary Suppressed disposition and original issues remain visible.
+- Added **Suppression match evidence** UI showing source row, status, email matches, contact_id matches, and affected audience rows; recomputes when the audience changes. Mixed/ID-only summaries show exclusive matched/unmatched/conflict source-row counts and affected audience rows counted once; email-only summary and CSV schemas remain unchanged.
+- Kept existing M13A lifecycle: preview/apply/cancel, pending/preview/error export locks, rejected replacement preserving active list, empty-list replacement, stale guards.
+- Added `test/suppression-contact-id.test.js` and updated suppression parsing expectations.
+
+### Checks run
+
+- `npm test` — passed: 15 files, 82 tests.
+- `npm run build` — passed.
+- Browser (Orca built-in browser at `http://localhost:5173/`) with synthetic audience IDs `001`, `1`, `CRM-A`, `crm-a`, blank, and repeated `DUP`:
+  - Preview of two-key conflict (`id1@example.test` + ID `1`) showed `0 matched source rows · 0 unmatched source rows · 1 conflict source row · 2 affected audience rows`, evidence `source row 1 · Conflict · email matches 1 · contact_id matches 2 · affected rows 1, 2`, and disabled exports.
+  - Applied conflict suppression produced 5 eligible / 2 suppressed dispositions; active status showed `... 1 conflict source row · 2 suppressed audience rows`; full eligible export contained 5 rows and excluded both `id1@example.test` and `id2@example.test`.
+  - Bridge + event showed zero matches and disabled **Export segment CSV**, confirming both conflicting records were excluded from segmented eligibility.
+  - Rejected replacement (`not-an-email`) preserved active list v1, metrics, evidence, and disabled all downloads; Dismiss restored downloads.
+  - Empty-list replacement displayed `Active list is empty`, returned all 7 audience rows to eligible, and cleared Suppressed counts.
+  - Paused suppression read locked downloads; awaiting preview kept locks; applying the M13A email-only fixture restored the unchanged summary (`4 unique addresses · 3 matched unique addresses · 1 unmatched address · 4 suppressed rows`) and 3 eligible demo contacts.
+- Changes remain local on `feature/m10-csv-mapping`; no push, merge, or deployment performed.
+- Independent review — all 82 tests and the production build passed with `--configLoader runner`. Verified that a two-key conflict suppresses both matched rows, case-sensitive IDs stay distinct, and the resulting full and segmented eligible selections exclude all matched records.
+
+## M14 — Audience comparison (Done, local review)
+
+### Changes
+
+- Added `src/comparison.js` with deterministic one-to-one matching: unique trimmed case-sensitive `contact_id` first, then unique valid-email fallback only when at least one side lacks an ID and both rows remain unmatched.
+- Duplicate IDs on either side and unresolved shared emails produce ambiguous records rather than additions/removals. Invalid emails are excluded from fallback matching.
+- Added `compareRecordValues` with existing normalization for email, consent, loan interest, and source; trimmed case-sensitive comparison for names and IDs; suppression-state comparison and `newlySuppressed` tracking. Original values remain in evidence.
+- Added in-memory baseline controls (**Set comparison baseline**, **Clear baseline**) and comparison panel showing import references, suppression versions/states, counts, added/removed/changed/unchanged/ambiguous records, source references, match method, differences, and newly suppressed pairs.
+- Comparison is read-only; current audience metrics, exports, and segmented exports remain unchanged. Pending/failed imports hide results and preserve baseline; active suppression changes recompute current results without altering baseline; reload clears baseline.
+- Added `test/comparison.test.js` covering exact-ID email change, email fallback, repeated IDs/emails, conflicting IDs, additions/removals, unchanged pairs, newly suppressed pairs, normalization/evidence, deterministic pairing, reconciliation invariants, and prior-suppressed changes.
+
+### Checks run
+
+- `npm test` — passed: 16 files, 86 tests.
+- `npm run build` — passed.
+- Browser (Orca built-in browser at `http://localhost:5173/`) with synthetic before/after audiences:
+  - Captured baseline on `import-1`; baseline info showed import ref, schema, 4 records, and `no suppression list`. Same-import comparison message hid results.
+  - Replaced audience with `import-2`: showed Added 1, Removed 1, Changed 1, Unchanged 2, Ambiguous 0 with source refs, `matched by contact ID`, and Email `old@example.test` → `new@example.test`.
+  - Applied a suppression replacement: comparison hid while pending, then recomputed to Changed 2 (Newly suppressed 1), Unchanged 1; current info showed `suppression list v1` while baseline remained `no suppression list`.
+  - Eligible export stayed 3 rows; Bridge + event segment count stayed 2 matching eligible contacts.
+  - Failed import hid dashboard/results and preserved baseline info.
+  - Clear baseline returned to `No comparison baseline set.`; reload cleared a re-captured baseline and returned to initial state.
+  - Pending audience read hid comparison results with `Import pending — comparison results hidden; baseline preserved.` and baseline info intact.
+  - Narrow 390px viewport had no horizontal overflow; keyboard focus reached **Clear baseline**.
+- Changes remain local on `feature/m10-csv-mapping`; no push, merge, or deployment performed.
+- Independent review — all 86 tests and the production build passed with `--configLoader runner`. Independently verified ID pairing despite an email change, unique-email fallback, conflicting IDs reported as ambiguous, preserved baseline evidence after suppression, and unchanged current export after comparison.
+
+## M15A — Controlled field corrections (Done, local review)
+
+### Changes
+
+- Added `src/corrections.js` with `validateCorrection` for changed email/first-name fields only, `applyCorrectionsToRecords` preserving original canonical values, original mapped source values, source record numbers, and original email, plus `revalidateAudienceCorrections` for full validation and suppression recomputation.
+- Extended suppression matching in `src/suppression.js` to check both original imported email and corrected email alongside unchanged contact ID.
+- Added flagged-row correction editors showing import ID, source record number, original/current values, email/first-name inputs, inline validation, and explicit **Apply correction**.
+- Added in-memory change log, **Undo last correction**, **Reset corrections**, and original-versus-current eligible/readiness summary using the same accepted population and active suppression policy.
+- Corrections revalidate the whole audience (duplicate checks, consent, readiness, reconciliation, segments, comparison current side, reports, and full/segment exports). New accepted audiences clear the correction log; pending imports disable edit/undo/reset controls and downloads; failed imports clear results.
+- Added `test/corrections.test.js` covering eligibility repair, duplicate introduction, consent preservation, suppression via original/corrected/ID, mapped source preservation, undo/reset revalidation, field validation, and untouched embedded-newline email correction followed by explicit email repair.
+
+### Checks run
+
+- `npm test` — passed: 17 files, 93 tests.
+- `npm run build` — passed.
+- Browser (Orca built-in browser at `http://localhost:5173/`):
+  - Demo row 10 missing-email correction to `ines.silva@example.test` changed metrics from 4 eligible/40% to 5 eligible/50%, logged `Source record 10 · Email: "" → "ines.silva@example.test"`, increased full export to 5 rows, and Bridge + event matches from 1 to 2.
+  - Undo restored 4 eligible/40%, hid the log entry, disabled undo/reset, and returned Bridge + event to 1 match; Reset corrections returned to original state.
+  - Consent bypass check: correcting demo row 8 first name to Gina left `Marketing consent not confirmed` and 4 eligible unchanged.
+  - Suppression bypass check: with the email suppression fixture active (3 eligible), changing row 9 email to `new.hiro@example.test` kept `Suppressed`, preserved original email evidence `hiro.tanaka@example.test` in the editor, and kept eligibility at 3.
+  - Pending 3-second audience import disabled correction inputs/Apply/Undo/Reset and all downloads; completed sample import cleared the correction log and showed 800 eligible / 80% with controls reset.
+  - Narrow 390px viewport had no horizontal page overflow; table scrolling stayed inside its wrapper; keyboard focus reached correction input `correction-email-6`.
+- Changes remain local on `feature/m10-csv-mapping`; no push, merge, or deployment performed.
+
+### Independent review finding (resolved)
+
+- The row editor previously submitted both inputs even when only one was edited, so an embedded-newline email sanitized by the single-line email input could be silently changed during a first-name-only correction.
+- Fixed by tracking explicitly edited fields per editor (`input`/`change`) and submitting only those dirty fields; untouched values are omitted from the correction proposal and preserved exactly from stored records.
+- Browser regression at `http://localhost:5174/` with quoted email `"a@\nexample.test"` and eligible row `ok@example.test`: initial 1 eligible / 1 flagged; first-name-only correction logged only `Source record 1 · First name: "" → "Ada"`, kept the exact newline email `a@\nexample.test`, kept `Invalid email`, remained 1 eligible/50%, and both full and Bridge + event segment exports contained only `ok@example.test`. An explicit email correction to `nora@example.test` then made the row eligible (2 eligible, 100%), and both full and Bridge + event segment exports contained both rows.
+- Unit regression `preserves an untouched embedded-newline email through first-name correction and allows an explicit email repair` covers the same behavior.
+- Re-review — independently confirmed all 93 tests and the production build with `--configLoader runner`. Inspected the editor's changed-field submission and independently confirmed a first-name-only correction preserves the newline, the Invalid email issue, and exclusion from both full and segment exports. An explicit valid email correction makes the row eligible and includes it in both exports.
+
+## M15B — Duplicate-group review (Done, local review)
+
+### Changes
+
+- Added `src/duplicate-review.js` with duplicate-group construction from validated corrected records, retain eligibility rules and explanations, stable group fingerprints, explicit retain/exclude decisions, decision invalidation, and post-decision effective record recomputation.
+- Retain is allowed only when the selected candidate's sole issue is Duplicate email, every group member has confirmed consent, no member is suppressed, and the group has at most one distinct nonblank case-sensitive contact ID. Exclude group is always available.
+- Added stable **Excluded by duplicate review** issue label and dedicated primary disposition placed after Suppressed, Consent not confirmed, and Invalid/missing required contact data.
+- Added **Duplicate review** panel showing groups side by side with source record numbers, names, emails, IDs, all issue labels, original-versus-corrected values, per-candidate retain-unavailable reasons, explicit **Retain selected record** / **Exclude group**, decision status, and **Undo decision**.
+- Decisions are in memory, tied to import ID, normalized email, member fingerprint, and suppression version. Group-affecting corrections, undo/reset, suppression replacement, or a new accepted import invalidate/clear decisions; unrelated groups stay intact. Existing edit/export locks disable duplicate controls during pending imports or suppression decisions.
+- Full and segment exports, readiness, flagged counts, reconciliation, reports, comparison current side, and filters all use the same effective records after duplicate decisions.
+- Added `test/duplicate-review.test.js` covering safe retain, separate IDs, conflicting consent, suppressed member, invalid required data, retain/exclude exports, undo, forced-retain rejection, correction invalidation, unrelated group preservation, and suppression replacement invalidation.
+
+### Checks run
+
+- `npm test` — passed: 18 files, 98 tests.
+- `npm run build` — passed.
+- Browser (Orca built-in browser at `http://localhost:5175/`):
+  - Loaded synthetic 10-row duplicate audience with an ID-6 suppression list: duplicate panel showed 5 groups and 0 reviewed; consent/suppressed/separate-ID/invalid-data candidates showed `Retain unavailable` reasons and disabled radios.
+  - Retained source record 1 in `dup@example.test`: readiness 0% → 10%, eligible 0 → 1, flags 10 → 9; retained card showed `Review outcome: retained`, source record 2 showed `Duplicate email | Excluded by duplicate review`, reconciliation showed Excluded by duplicate review 1. Full export and Bridge + event segment export each contained exactly the single retained row; validation report row 2 carried both labels.
+  - Excluded the group: eligible returned 0 and exports disabled; Undo decision restored default `Duplicate email` issues without `Excluded by duplicate review` and no decision.
+  - Correction on record 2 first name invalidated only the changed group decision, preserved the unrelated `split@example.test` exclusion decision, displayed the invalidation notice, and kept original-versus-corrected evidence visible.
+  - Applying an empty replacement suppression list incremented list version, invalidated remaining decisions, cleared review count to 0, and required fresh review.
+- Changes remain local on `feature/m10-csv-mapping`; no push, merge, or deployment performed.
+- Independent review — all 98 tests and the production build passed with `--configLoader runner`. Confirmed a safe retain exports one exact row in both eligible export scopes, an unconfirmed-consent group blocks retention, and suppression replacement and undo remove retained eligibility.
+
+## M16 — Versioned rule configuration (Done, local review)
+
+### Changes
+
+- Added `src/rules.js` with stable rule IDs, descriptions, severity/applicability/version metadata, `ruleset-v1` (source off) and `ruleset-v2` (source required) identifiers, and `evaluateRuleStatuses` producing Passed/Failed/Not checked/Not applicable outcomes with passed/failed record counts.
+- Added optional **Missing acquisition source** issue and optional `requireSource` support in validation/pipeline/revalidation; integrated into issue filters, reports, rule statuses, and invalid-required-data disposition when enabled.
+- Added **Validation rules** panel with the labeled **Require acquisition source** toggle, effective ruleset version, current-policy explanation, and per-rule status counts. Toggles honor pending import/mapping and suppression-review locks and remain in page memory.
+- Ruleset changes re-evaluate the accepted audience with current corrections/suppression before duplicate review, update totals/readiness/segments/exports, and invalidate duplicate decisions through ruleset version context (stale decisions do not return when toggling back).
+- Comparison baselines capture ruleset version; comparison info shows baseline and current versions plus a policy-difference note when they differ.
+- README updated with the configurable source rule, effective ruleset versions, rule statuses, and behavior. Added `test/rules.test.js` covering catalog metadata, sample behavior, source-bearing fixtures, all four statuses, header-only imports, deterministic re-evaluation, consent/suppression enforcement, and duplicate decision invalidation.
+
+### Checks run
+
+- `npm test` — passed: 19 files, 104 tests.
+- `npm run build` — passed.
+- Browser (Orca built-in browser at `http://localhost:5176/`):
+  - 1,000-record sample with rule off: `800 eligible / 200 flagged / 80% readiness`, `ruleset-v1`, Acquisition source `Not applicable`, Suppression `Not checked`, export enabled.
+  - Rule on: `0 eligible / 1000 flagged / 0% readiness`, `ruleset-v2`, `Missing acquisition source` issue count 1000, Acquisition source `Failed (0 passed · 1000 failed)`, eligible and segment exports disabled.
+  - Rule off again restored 800 eligible / 80%, `ruleset-v1`, export enabled, and policy note hidden.
+  - Baseline captured with `ruleset-v1`; after toggling on, comparison showed current `ruleset-v2` and `Policy difference: baseline ruleset-v1, current ruleset-v2.`
+  - Source-bearing fixture: rule off 3 eligible / 1 flagged (consent); rule on 1 eligible / 3 flagged with two `Missing acquisition source` rows and consent row unchanged; applying suppression left eligible at 0 and toggling off kept suppressed row plus consent flagged (2 eligible).
+  - Duplicate decision invalidation: retaining a duplicate then toggling source on cleared review count to 0 with invalidation notice and eligible 0; toggling back off did not restore the stale decision.
+  - Header-only import with rule on showed zero totals and rule statuses without errors; exports disabled.
+  - Narrow 390px viewport had no horizontal overflow; keyboard focus reached `#require-source`.
+- Changes remain local on `feature/m10-csv-mapping`; no push, merge, or deployment performed.
+- Independent review — all 104 tests and the production build passed with `--configLoader runner`. Independently verified 800 eligible with the source rule off, 1,000 missing-source issues and zero eligible with it on, and 800 eligible again when off. Confirmed the previously retained duplicate remains ineligible after switching rulesets and switching back.
+
+## M17 — Transient campaign workspace (Done, local review)
+
+### Changes
+
+- Added `src/workspace.js` with stable internal campaign IDs, required nonblank-name validation, date-valued planned send date validation, and pure create/open/list/update/duplicate/archive/restore operations over in-memory workspace state.
+- Campaign metadata includes optional owner label, objective, loan product, audience type, planned send date, campaign tracking ID, and notes; internal ID is distinct from tracking ID and preserved across edits/archive/restore.
+- Duplicate creates a new internal ID, copies descriptive fields, names the copy `<name> (copy)`, and leaves the tracking ID blank while preserving the source campaign.
+- Added **Standalone validator** / **Campaign workspace** navigation. The standalone data layer and DOM state stay intact while hidden and when returning.
+- Added campaign list, detail form, create/save validation messages, open, duplicate, archive, restore, separate archived list with no active editor, empty-list messages, and `No audience attached yet.` copy.
+- All user-entered values render through `textContent`/input values; no audience copies, snapshots, approval states, workspace exports, persistence, or sharing were added.
+- README documents the current-session workspace behavior, actions, and session-clearing.
+- Added `test/workspace.test.js` covering empty lists, required-name/date validation, stable IDs, two-campaign independence, duplicate IDs/tracking IDs, archive/restore ID stability, and unknown IDs.
+
+### Checks run
+
+- `npm test` — passed: 20 files, 110 tests.
+- `npm run build` — passed.
+- Browser (Orca built-in browser at `http://localhost:5177/`):
+  - Empty workspace showed active and archived empty messages, editor placeholder, and `No audience attached yet.`
+  - **Create campaign** + Save with blank name showed `Campaign name is required.` and added no campaign; filling metadata created `campaign-1` with literal HTML-like name/objective text (`window.__xss` stayed undefined).
+  - Created second campaign `campaign-2` with independent fields; opened `campaign-1` and confirmed its metadata/date/tracking ID.
+  - Duplicate produced `campaign-3` with `(copy)` name, blank tracking ID, copied fields, and original `campaign-1` tracking ID `TRK-001` intact.
+  - Archive moved `campaign-3` to the archived list, hid the editor, showed only **Restore**; restore moved it back with stable `campaign-3` ID and blank tracking ID.
+  - Returned to standalone validator: 1,000-record sample remained 1000 total / 800 eligible / 200 flagged / 80%; exports remained enabled and downloaded export preserved the 800-row 38,914-byte output.
+  - Reload cleared standalone and workspace state (0 total, empty active/archived lists).
+  - Narrow 390px viewport had no horizontal overflow; keyboard focus reached **Create campaign**.
+- Changes remain local on `feature/m10-csv-mapping`; no push, merge, or deployment performed.
+- Independent review — all 110 tests and the production build passed with `--configLoader runner`. Confirmed a duplicate gets its own internal ID and blank tracking ID while preserving the original. Archive and restore keep the same ID. Reviewed the view switch and the recorded browser check that the standalone sample remained at 800 eligible after workspace navigation.
+
+## M18 — Workspace audience isolation (Done, local review)
+
+### Changes
+
+- Added `src/contexts.js` with page-memory context states keyed by stable campaign ID plus the standalone context; stores accepted imports, mapping presets, suppression lists, rule settings, comparison baselines, correction logs, duplicate decisions, selected filters/search/page, and selected segment per context.
+- Added **Manage audience** on active campaign details, a visible campaign context banner with **Return to campaign details**, and a 390px-friendly context navigation path.
+- Campaign detail now shows the accepted import reference and readiness counts (`Accepted import: import-N · file · schema · records · eligible · readiness`) or `No audience attached yet`.
+- Context switching saves the outgoing context's accepted results/policies, discards pending file reads, mapping/suppression previews, errors, and unsaved editor input, invalidates async tokens so late completions cannot apply to the new context, restores the target's last accepted state, and re-renders filters, segments, rules, exports, and audience summaries.
+- Newly created/duplicated campaigns get fresh empty contexts. Archiving makes the campaign's audience inaccessible; restoring loads the same context and detail summary. Reload clears all contexts and workspace metadata.
+- Demo loading and each full/segment/report download use the active context's effective records only. README documents context isolation, switching/race behavior, and session-only storage.
+- Added `test/contexts.test.js` covering standalone/campaign context defaults, independence, and fresh state creation.
+
+### Checks run
+
+- `npm test` — passed: 21 files, 113 tests.
+- `npm run build` — passed.
+- Browser (Orca built-in browser at `http://localhost:5178/`):
+  - Standalone loaded the 1,000-record sample (1000 total / 800 eligible / 200 flagged / 80%); Campaign Alpha and Campaign Beta were created.
+  - Campaign Alpha audience: imported `cg-m18-alpha.csv` (3 total / 2 eligible / 1 flagged), enabled source rule (`ruleset-v2`), corrected record 2 first name to Ava, applied suppression for `alpha3@example.test`; final 3 total / 2 eligible / 1 flagged / 67%. Selected issue filter `Suppressed` and Bridge + event segment persisted; full export contained `alpha1`/`alpha2` only and segment export contained `alpha1` only.
+  - Campaign Beta audience: fresh context with no dataset; imported `cg-m18-beta.csv` (2 total / 1 eligible / 1 flagged / 50%), source rule off (`ruleset-v1`), no suppression/corrections; full export contained only `beta1`.
+  - Standalone remained 1000/800/200/80% with `ruleset-v1` and no suppression; downloaded export had 800 rows with no alpha/beta emails.
+  - Mapping preview in Beta was discarded on switching to standalone; Beta restored its last accepted 2/1/1 state with mapping panel hidden.
+  - Suppression preview in Beta was discarded on switching; Beta restored no-list state and 2/1/1.
+  - Paused audience read (3s) switched to standalone: late completion ignored; standalone stayed 800/80 and Beta restored 2/1/1.
+  - Paused suppression read switched contexts: late completion ignored; standalone stayed 800/80 and Beta restored no suppression/2/1/1.
+  - Failed Beta import cleared only Beta results; switching to standalone kept 800/80, and returning to Beta showed empty initial state.
+  - Duplicate Alpha (`campaign-3`) had no audience attached and opened an empty context; archiving original Alpha removed active editor/access, restoring reopened `campaign-1` with its audience summary and preserved context (3/2/1/67%, ruleset-v2, suppression v1, correction log, `Suppressed` filter, Bridge + event selection).
+  - Standalone return preserved sample export parity (800 rows, no cross-context emails).
+  - Reload cleared standalone and workspace contexts (0 records, empty active/archived lists).
+  - Narrow 390px viewport had no horizontal overflow; keyboard focus reached navigation controls and Manage audience.
+- Changes remain local on `feature/m10-csv-mapping`; no push, merge, or deployment performed.
+
+### Independent review findings (resolved)
+
+- Filter/search/page preservation: removed the read-start filter reset so an unfinished replacement import no longer clears the accepted context's filter, query, or page before context capture. Accepted replacements still reset them through `showAnalysis`.
+  - Browser regression at `http://localhost:5179/`: standalone sample filtered to `Duplicate email`, searched `@`, and paged to page 2; starting a 6-second delayed replacement and immediately switching to the campaign context and waiting discarded the late completion; returning restored 1000/800/200/80% with `Duplicate email`, search `@`, and `Page 2 of 2 · Showing 26–50 of 50 matches.` A subsequent accepted replacement reset to `All issues`, empty search, and page 1.
+- Mapping preset ownership: explicitly saving a session mapping now immediately updates the owning context snapshot while keeping accepted state intact, so context switch still discards the preview/unsaved assignments but retains the saved preset.
+  - Browser regression: saved bundled preset during standalone mapping preview, changed first-name selector unsaved, switched to campaign context (mapping preview discarded), opened compatible alternate file there and confirmed preset options contained only `Choose a preset` and `Synthetic CRM export`. Returned to standalone, reopened compatible file, confirmed `Saved mapping (this session)` was present and selecting it restored all saved mappings (`Contact Email`, `Given Name`, `Opt-In`, `Interest`, `Acquisition channel`) rather than the discarded unsaved edit.
+- `npm test` — passed: 21 files, 113 tests; `npm run build` — passed.
+- Re-review — all 113 tests and the production build passed with `--configLoader runner`. Independently reran both regressions in headless Chrome against the production build. A delayed replacement left the other context empty and restored the original 800 eligible, Duplicate email filter, `@` search, and page two. A saved mapping preset was absent from the other context and restored the saved Given Name column in its owning context without the unsaved edit.
+
+## M19 — Review snapshots and diffs (Done, local verification)
+
+### Changes
+
+- Added `src/review-snapshots.js` with immutable campaign-scoped snapshots, campaign-scoped version IDs and capture times, review-field allowlist, safe value formatting, redundant-snapshot suppression, prior-version selection, and prior-to-current diffs.
+- Snapshots capture copied campaign name, objective, loan product, audience type, planned send date, tracking ID, accepted import reference, effective audience revision, aggregate accepted/eligible/excluded counts, suppression version/state, and ruleset version. Recipient rows, raw CSV, suppression entries, correction values, owner label, notes, and archive status are excluded; unavailable audience evidence is labeled clearly.
+- Extended each page-memory audience context with `audienceRevision`, `reviewHistory`, and copied `lastAcceptedAudience` evidence, preserving histories across context switches, archive/restore, and duplication isolation, while clearing on reload. `lastAcceptedAudience` bundles the accepted import reference, revision, aggregate counts, evaluated suppression reference, and evaluated ruleset version, separate from `currentBaseAnalysis`/`currentAnalysis`. Cancelled or rejected replacement attempts clear live results and exports but keep this evaluated evidence intact; configuration changes while live analysis is absent are shown as pending reevaluation instead of combining old counts with new settings.
+- Campaign creation and duplication record an initial version; duplicating starts a separate history with copied metadata and an empty audience. Meaningful metadata saves and accepted audience changes (accepted import, correction apply/undo/reset, duplicate decision apply/undo, suppression replacement, ruleset change) append a version. Effective audience revision increments for actual corrections and review decisions even when counts stay unchanged.
+- No versions are created by rerenders, unchanged saves, owner-label/notes-only edits, rejected/cancelled work, archive status, view controls, or standalone activity.
+- Added the workspace **Review version history** panel showing the current version, full history, pending-reevaluation notice, prior-version selector, and differences with field values and counts. Values render as text; existing validation and exports are unchanged.
+- Added `test/review-snapshots.test.js` and extended `test/contexts.test.js` for initial/unavailable evidence, copied and frozen snapshots, no raw contact values, copied last-accepted audience evidence with evaluated policy, pending policy-change detection, stable IDs/timestamps, history isolation, redundant/cosmetic edit suppression, same-count revision diffs, policy/metadata/count diffs, and context history defaults.
+- Updated README with review version history fields, triggers, exclusions, and limitations.
+
+### Checks run
+
+- `npm test` — passed: 22 files, 123 tests.
+- `npm run build` — passed; produced `dist/index.html` and hashed CSS/JS assets.
+- Browser (Orca built-in browser at `http://localhost:5180/`):
+  - Created `campaign-1` (`M19 Review Campaign`) with metadata; workspace showed `campaign-1-v1` with no audience attached, no suppression list, and `ruleset-v1`.
+  - Saved a notes-only edit; history remained at `campaign-1-v1` (no version for unversioned metadata).
+  - Attached the demo audience via **Manage audience**: `campaign-1-v2` recorded `import-1`, `4 eligible / 6 excluded`, revision 1, `ruleset-v1`.
+  - Corrected source record 8 first name to `Gina`; counts stayed 4 eligible / 6 flagged / 40% readiness, and history added `campaign-1-v3` with revision 2. Returning to campaign details selected `campaign-1-v2` by default and showed the diff `Effective audience revision: 1 → 2`.
+  - Started a mapping preview from `examples/campaignguard-alternate-headers.csv` and cancelled it; status showed `Import cancelled.` and history remained `campaign-1-v1` through `campaign-1-v3`.
+  - Duplicated the campaign: `campaign-2-v1` started a separate history with copied metadata and no audience; source history was unchanged. Archive/restore of `campaign-2` preserved `campaign-2-v1`. Reload cleared campaigns and history.
+  - Re-created a campaign, loaded the demo, enabled **Require acquisition source**, applied `examples/campaignguard-suppression.csv`, and excluded a duplicate group: history recorded v1 initial, v2 import, v3 `ruleset-v2`, v4 suppression `v1 (active)` with 3 eligible/7 excluded, and v5 same-count duplicate decision at revision 4.
+  - Narrow 390x844 viewport had no horizontal overflow (`scrollWidth` 390 = `clientWidth` 390).
+  - Review-fix regressions (Orca built-in browser at `http://localhost:5181/`):
+    - Created `campaign-1` (`M19 Regression`) and loaded the demo: history v1 initial, v2 `import-1` with 4 eligible / 6 excluded, revision 1.
+    - Cancelled mapping preview for `examples/campaignguard-alternate-headers.csv`: status `Import cancelled.`, export/report/segment buttons all disabled, history remained v1–v2. Returning to campaign details and saving notes-only stayed at v2. Changing tracking ID to `TRK-CANCEL` created v3 still referencing `import-1` demo 4 eligible / 6 excluded, revision 1.
+    - Loaded the demo again (`import-2`, revision 2) → history v4. Imported malformed `cg-m19-rejected.csv`: status `Import failed.`, error `Record 1: expected 4 fields but found 3. Fix the CSV and try again.`, export/report/segment buttons all disabled (`true/true/true`). Returning to campaign details showed `No audience attached yet.` while history remained v1–v4. Notes-only save stayed at v4. Changing tracking ID to `TRK-REJECT` created v5 still referencing `import-2` demo 4 eligible / 6 excluded, revision 2; diff showed only `Campaign tracking ID: TRK-CANCEL → TRK-REJECT`.
+  - Policy-evidence regressions (Orca built-in browser at `http://localhost:5182/`):
+    - Accepted the 1,000-record sample (`import-1`, `ruleset-v1`) → v2 with 800 eligible / 200 excluded. Rejected malformed replacement left exports disabled; enabling **Require acquisition source** with live analysis absent left history at v2 with `ruleset-v1` and 800 eligible, and showed `Pending reevaluation: Effective ruleset: ruleset-v1 → ruleset-v2.`
+    - Successful 1,000-record import under `ruleset-v2` → v3 `import-2` with 0 eligible / 1000 excluded, revision 2, `ruleset-v2`; pending notice hidden and eligible export disabled.
+    - Disabling the rule with live analysis present → v4 `import-2` 800 eligible / 200 excluded, revision 3, `ruleset-v1`. Cancelling an alternate-header mapping preview then applying `examples/campaignguard-suppression.csv` with live analysis absent left history at v4 and showed `Pending reevaluation: Suppression list: No suppression list → v1 (active).` with exports disabled.
+    - Successful demo import under the new suppression policy → v5 `import-3` demo 3 eligible / 7 excluded, revision 4, `v1 (active)`, `ruleset-v1`; pending notice hidden and eligible export enabled.
+    - A new campaign with no prior audience toggled the rule and applied the suppression list: v1 initial, v2 `ruleset-v2` with no audience attached, v3 `v1 (active)` with no audience attached; no pending notice. Never-attached behavior unchanged.
+- Changes remain local on `feature/m10-csv-mapping`; no persistence, approvals, push, merge, or deployment performed.
+
+### Decisions
+
+- Versioning any snapshot field change for a never-attached campaign (including pre-audience suppression/ruleset changes) is accepted; redundant snapshots are not appended. When last accepted audience evidence exists but live analysis is absent, configuration changes remain pending reevaluation until an accepted import evaluates them. Review status (approval/send/results) remains out of scope and is not recorded in history.
+
+### Independent review findings (resolved)
+
+- All 121 tests and the production build passed with `--configLoader runner`. In headless Chrome on the production build, a campaign with an accepted demo audience was at `campaign-1-v2`. Cancelling a replacement mapping preview left v2 in place. Saving only the notes then created `campaign-1-v3` marked **No audience attached**, even though no replacement was accepted and notes are outside the review fields.
+- Resolved by storing copied `lastAcceptedAudience` evidence separately from live analysis and using it for snapshots. Live results and download controls still clear on cancelled/rejected/error attempts, while notes-only saves after either attempt append no version and meaningful metadata saves reference the last accepted audience. Browser regressions above cover both cancelled and rejected replacements.
+- Re-review — independently confirmed all 122 tests and the production build with `--configLoader runner`. A Chrome regression against the production build verified the notes-only and meaningful save behavior after both a cancelled and a rejected replacement, with downloads still disabled after rejection.
+
+### Remaining review finding (resolved)
+
+- After a rejected replacement clears live analysis, `buildSnapshotInput` combines the last accepted audience counts with current rules and suppression references. In Chrome, the 1,000-record sample was accepted under `ruleset-v1` (800 eligible, 200 excluded). After a rejected replacement, enabling Require acquisition source appended a version labeled `ruleset-v2` with those old 800 eligible. Under v2 that sample would have zero eligible. The same historical-evidence mismatch is possible when replacing suppression while live analysis is unavailable.
+- Resolved by bundling evaluated suppression and ruleset references with the last accepted audience counts, using that bundle for snapshots, and showing configuration differences as pending reevaluation while live analysis is absent. Successful imports under the new policy record the newly evaluated counts and policy. Never-attached campaign behavior and disabled downloads are preserved. Browser regressions above cover both rules-after-rejection and suppression-after-cancellation followed by successful imports under the new policy.
+- Final re-review — independently confirmed all 123 tests and the production build with `--configLoader runner`. Headless Chrome confirmed pending ruleset and suppression changes leave the last version and evaluated counts intact, downloads stay disabled, and accepted imports create correctly evaluated snapshots and clear the pending notice.
+
+## M20 — Retention decision (Done, local verification)
+
+### Changes
+
+- Added [RETENTION.md](RETENTION.md), recording the decision to keep workspaces, audiences, presets, policy settings, comparison baselines, corrections, duplicate decisions, and review history in page memory for the portfolio release while keeping existing user-initiated CSV downloads.
+- Documented data ownership for the standalone validator, campaign contexts, aggregate review history, and user-downloaded files; navigation, replaced/failed import, archive/restore, duplicate, baseline clear, and reload behavior; sensitive filename/free-text metadata; and the distinction between app-managed session state and user-saved CSVs.
+- Documented the trade-off between session-only memory, a future explicitly downloaded versioned workspace file, and opt-in browser storage; recorded the required field allowlist, schema compatibility, explicit import/deletion controls, migration/error path, raw-data boundary, and limits on erasure/identity/tamper claims before future persistence.
+- Updated README with user-facing **Data retention and session behavior**, aligned Privacy wording, and linked the decision record. No application feature, persistence, or release changes were made.
+
+### Checks run
+
+- Inspection — `grep` across `src/`, `index.html`, `package.json`, and `vite.config.js` found no `localStorage`, `sessionStorage`, `indexedDB`, cookies, `fetch`, `XMLHttpRequest`, `sendBeacon`, `WebSocket`, `EventSource`, service-worker, or cache API usage. Session state remains in module/context memory; downloads use Blob + temporary object URLs only.
+- `npm test` — passed: 22 files, 123 tests.
+- `npm run build` — passed; produced `dist/index.html` and hashed CSS/JS assets.
+- Browser (Orca built-in browser at `http://localhost:5183/`) with synthetic fixtures:
+  - Standalone validator loaded demo (`10` total / `4` eligible) and downloaded eligible CSV (`campaignguard-eligible (18).csv`, 4 eligible recipient rows). Saved a session mapping preset from the bundled alternate-header mapping (`Mapping saved for this session.`).
+  - Created `Campaign Alpha` with tracking ID `ALPHA-M20` and imported the 1,000-record sample (`import-3`, `1000` total / `800` eligible / `80%`); history recorded `campaign-1-v1` initial and `campaign-1-v2` with `800 eligible / 200 excluded`, revision 1.
+  - Created `Campaign Beta` with tracking ID `BETA-M20` and mapped `examples/campaignguard-alternate-headers.csv` through the bundled preset (`import-4`, `7` total / `2` eligible / `29%`); history recorded `campaign-2-v1` and `campaign-2-v2` with `2 eligible / 5 excluded`.
+  - Navigation isolation: standalone remained `10/4` with empty campaign banner; switching to Alpha restored `1000/800` and `Campaign context: Campaign Alpha`; switching to Beta restored `7/2` and `Campaign context: Campaign Beta`; each campaign retained its own two-version history.
+  - Archive/restore: archiving Alpha placed it in **Archived campaigns** with Restore only and cleared the editor; restoring reopened the same `campaign-1` with accepted `import-3`, `1000/800/80%`, and `campaign-1-v1`–`v2` history. Beta remained at `7/2` with its own history.
+  - Reload cleared app-managed state: standalone status `No dataset loaded.` with total `0` and export disabled; workspace active/archived lists empty; review history panel showed the select-a-campaign placeholder. Reopening the alternate-header mapping preview showed only `Choose a preset | Synthetic CRM export` (saved session preset gone); browser `localStorage`/`sessionStorage` lengths were `0/0`.
+  - The previously downloaded `campaignguard-eligible (18).csv` remained on disk after reload with eligible demo rows, while the app had no session state or reference to it — confirming user-saved downloads are separate from app session data.
+  - Browser network log showed only localhost dev/asset requests; no import, export, or persistence transfer requests occurred.
+- Changes remain local on `feature/m10-csv-mapping`; no push, merge, deployment, Phase 3, or application persistence added.
+- Independent review — all 123 tests and the production build passed with `--configLoader runner`. Confirmed session state uses in-memory contexts and CSV downloads use temporary Blob URLs. Reviewed the recorded browser evidence for isolation, archive/restore, and reload. Clarified that reload leaves saved files alone and that compatible files can be manually imported again.
+
+### Decisions
+
+- Recommended default for the portfolio release is session-only page memory with user-managed CSV downloads. Workspace file export/import and browser storage are deferred and require the retention safeguards listed in `RETENTION.md` before implementation.
+
 ## Next action
 
-None — all planned milestones are complete and ready for local review.
+Phase 2 passed local review. Await owner direction before assigning Phase 3 or pushing, merging, or deploying.
 
 ## Update after each milestone
 

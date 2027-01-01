@@ -10,7 +10,16 @@ CampaignGuard is a browser-only dashboard for marketing operators who need to re
 
 - Responsive dark dashboard with distinct initial, error, empty, and processed states.
 - CSV import with schema checks and actionable diagnostics, including record numbers.
-- Deterministic validation for email syntax, duplicate emails, first names, and marketing consent.
+- Deterministic validation for email syntax, duplicate emails, first names, and marketing consent, plus an optional **Require acquisition source** rule.
+- Versioned ruleset summary with **Passed**, **Failed**, **Not checked**, and **Not applicable** rule statuses.
+- CSV preview and manual column mapping with presets, session-saved mappings, import metadata, optional `contact_id`, and downloadable template.
+- Suppression-list import by email, `contact_id`, or both with preview, conflict evidence, and application lifecycle.
+- Duplicate-email review with explicit retain/exclude decisions and undo.
+- In-row email and first-name corrections with original-value evidence, change log, undo, and reset.
+- Audience comparison against an in-memory baseline with normalized diff and ambiguity reporting.
+- Transient campaign workspace with metadata editor, create/open/duplicate/archive/restore actions, and session-only storage.
+- Per-campaign audience isolation with **Manage audience**, campaign context banner/return path, and independent audience, suppression, rules, corrections, decisions, filters, baselines, and exports per campaign and standalone validator.
+- Immutable per-campaign review version history with current version, prior-to-current diffs, effective audience revision, aggregate counts, suppression/ruleset references, and no recipient rows or raw CSV.
 - Issue-specific filtering, email/first-name/record-number search, 25-row pagination, match counts, a no-match state, and downloadable validation reports.
 - Eligibility and readiness metrics plus eligible-only segment counts for Bridge, Rental, Construction, and Unsegmented.
 - Campaign selection by loan interest and optional acquisition source with segment CSV export.
@@ -30,6 +39,16 @@ The data layer is independent of the DOM:
 | `src/filters.js` | DOM-independent issue filter and search selection for the issue table and validation report. |
 | `src/pagination.js` | Source-order page slicing for the validation issue table. |
 | `src/campaign.js` | DOM-independent loan-interest and source matching plus source option derivation. |
+| `src/rules.js` | Rule catalog, ruleset versions, and evaluated rule status summaries. |
+| `src/corrections.js` | In-memory email/first-name overlays and full revalidation. |
+| `src/suppression.js` | Suppression-list parsing, matching evidence, and effective-record application. |
+| `src/duplicate-review.js` | Duplicate groups, retain/exclude decisions, and invalidation. |
+| `src/reconciliation.js` | Exclusive dispositions and overlapping issue counts. |
+| `src/comparison.js` | Baseline comparison matching and differences. |
+| `src/mapping.js` | Manual column mapping and validation. |
+| `src/workspace.js` | Transient campaign metadata model and create/open/duplicate/archive/restore operations. |
+| `src/contexts.js` | In-memory audience context store keyed by stable campaign IDs plus one standalone context. |
+| `src/review-snapshots.js` | Immutable campaign review snapshots, campaign-scoped version IDs, review-field allowlist, and prior-to-current diffs. |
 | `src/export.js` | Four-column eligible export, scoped segment export, validation report export, formula protection, and Papa Parse serialization. |
 | `src/pipeline.js` | `analyzeCsv` composes parsing, validation, metrics, and segments. |
 | `src/main.js` | Dashboard state, file/demo wiring, DOM rendering with `textContent`, and download handling. |
@@ -64,6 +83,40 @@ npm run preview # preview the production build locally
 3. In **Eligible segments → Campaign selection**, choose **Bridge** and source **event**. The selection shows one matching eligible contact; **Export segment CSV** downloads `campaignguard-segment.csv` with that one row.
 4. With `examples/campaignguard-synthetic-1000.csv`, the validation panel shows 200 flagged records across eight pages; filtering to **Duplicate email** shows 50 across two pages, and searching `THEO.YOUNG.0813` returns both duplicate pair members. Choosing **Bridge** with **All sources** shows 360 matching eligible contacts and exports 360 segment rows, while **Export eligible CSV** continues to export all 800 eligible rows.
 
+### Campaign workspace (current browser session)
+
+Use the **Standalone validator** and **Campaign workspace** navigation buttons to switch views. The standalone validator remains fully usable without campaign setup, and its imported audience, filters, decisions, and exports are preserved while navigating away and back.
+
+The workspace keeps campaign metadata in page memory only and clears it on reload. It supports **Create campaign**, **Open**, **Duplicate**, **Archive**, and **Restore**:
+
+- A required nonblank name, plus optional owner label, objective, loan product, audience type, planned send date, campaign tracking ID, and notes.
+- Each campaign has a stable internal local ID (`campaign-1`, ...) distinct from the user-entered tracking ID. Editing, archiving, and restoring preserve that ID.
+- **Duplicate** creates a new internal ID and copies the descriptive fields with a clearly named copy name and a blank tracking ID.
+- Archived campaigns appear in a separate list and have no active editor until restored.
+- The planned send date is a date value only; no send or scheduling operation occurs.
+- Campaigns show **No audience attached yet** until an audience is imported, then show the accepted import reference and readiness counts. Review version history is available for saved campaigns; approval, sharing, versioned exports, and persistence are reserved for later milestones. Entered text is rendered as inert text.
+
+### Campaign audience isolation
+
+Each active campaign detail has **Manage audience**, which opens the existing validator in that campaign's context with a visible campaign banner and **Return to campaign details** path. Duplicated/new campaigns start with no audience data; archiving preserves but makes a campaign's audience inaccessible until restore, which reopens the same context.
+
+The page keeps one standalone context plus one context per campaign keyed by stable campaign ID. Each context owns its accepted import, mapping preset, active suppression list, ruleset setting, comparison baseline, correction log, duplicate decisions, filters, search/page, and selected segment. Switch contexts to restore only that context's state; full and segment exports and demo loading are scoped to the active context. Switching discards unfinished file reads, mapping/suppression previews, and unsaved editor input while preserving the context's last accepted results and applied policies; late async completions are ignored. Explicitly saved mapping presets are stored in their owning context immediately, while unfinished previews and unsaved assignments are discarded on switch. Abandoning a pending replacement import preserves the last accepted filter, search query, and page; an accepted replacement resets them. Reload clears all workspace metadata and audience contexts.
+
+## Review version history
+
+Each saved campaign has its own page-memory review history. A campaign starts with an initial version when created or duplicated (`campaign-1-v1`, `campaign-2-v1`, ...); a duplicate starts a new history with copied metadata and an empty audience. Archive and restore preserve the original history, histories stay isolated per campaign, and reload clears them with the workspace.
+
+A new immutable version is recorded for a meaningful metadata save or an accepted audience change from an accepted import, correction apply/undo/reset, duplicate decision, suppression replacement, or ruleset change. A cancelled or rejected replacement attempt leaves live results and download controls guarded as before, but keeps the copied last accepted audience evidence separate so history is unchanged and later metadata versions still reference that accepted audience. Last accepted counts stay bundled with the suppression and ruleset settings that evaluated them. If configuration changes while live analysis is absent after a cancelled or rejected replacement, the workspace labels the difference as pending reevaluation instead of pairing old counts with the new settings, and a successful import under the new policy records the evaluated result. A campaign that has never attached an audience still records configuration changes with audience evidence unavailable. The effective audience revision increments for actual corrections and review decisions even when counts stay unchanged, so same-count changes remain visible. Rerenders, rejected or cancelled work, unchanged saves, owner-label/notes-only edits, archive status, view controls such as search, paging and segment selection, and standalone validator activity do not create or alter campaign versions.
+
+Each snapshot captures copied review evidence only:
+
+- Campaign name, objective, loan product, audience type, planned send date, and campaign tracking ID.
+- Accepted audience import reference and effective audience revision.
+- Aggregate accepted, eligible, and excluded counts (unavailable before an audience is attached).
+- Suppression list version/state and the effective ruleset version.
+
+Snapshots exclude recipient rows, raw CSV, suppression entries, correction values, owner label, notes, and archive status. The workspace shows the current version, the full history, and a selectable prior-to-current diff; unavailable audience values are labeled clearly. History explains state changes and preserves aggregate evidence, but cannot reproduce historical recipient lists after replacement. It records no approval, send, or results event, and validation/exports are unchanged.
+
 ## CSV schema and example
 
 Required headers are `email`, `first_name`, `marketing_consent`, and `loan_interest`. Header names are case-sensitive. A leading BOM is stripped and header whitespace is trimmed before checking names. Extra columns are accepted and retained in memory. Duplicate headers, missing required headers, malformed CSV, and records with too many or too few fields are rejected with actionable errors including one-based data record numbers when available. Header-only files produce an empty dataset; blank files produce a missing-header error. Physically empty lines outside quoted fields are ignored, while records containing delimiters and empty values still count.
@@ -87,6 +140,7 @@ To reproduce the screenshot, open the live demo, choose **Import CSV**, and sele
 - **Duplicate email**: nonblank emails are grouped by trimmed, lowercase value. Every record in a group of two or more is flagged, including records whose email is syntactically invalid. Blank emails are not grouped as duplicates.
 - **First name**: empty or whitespace-only values are flagged.
 - **Marketing consent**: only `yes`, after trimming and lowercasing, is affirmative. Every other value, including blank, `no`, and `true`, is an issue.
+- **Require acquisition source (optional, off by default)**: when enabled, a blank, whitespace-only, or missing `source` produces **Missing acquisition source**, excludes the row, appears in the issue filter/report, and counts under invalid or missing required contact data. The import schema and export columns do not change. The effective ruleset is `ruleset-v1` when off and `ruleset-v2` when on; the rule summary shows per-rule `Passed`, `Failed`, `Not checked`, or `Not applicable` outcomes. Suppression is `Not checked` when no list has been applied and completed (`Passed`/`Failed`) after an explicit list, including an empty list. Toggling the setting re-evaluates the accepted audience with corrections and suppression, invalidates duplicate review decisions, and is recorded with comparison baselines; the comparison view shows a policy difference when baseline and current ruleset versions differ.
 - **Eligibility and readiness**: a record is eligible only with zero issues. Multi-issue records appear once in the flagged count. Readiness is eligible divided by total, rounded to the nearest whole percent, with `0%` for an empty dataset.
 - **Segmentation**: eligible records are assigned to `bridge`, `rental`, or `construction` by trimmed, case-insensitive exact match. Blank and unknown interests count as Unsegmented and remain eligible.
 
@@ -96,15 +150,25 @@ Export is enabled only when eligible records exist. The export contains eligible
 
 The validation report exports exactly the flagged records shown by the active issue filter in source order with `record_number,email,issues`; issue labels are joined with ` | `. **Export segment CSV** downloads the eligible contacts matching the selected loan interest and source using the same four-column format. Full eligible export, dataset totals, segment counts, and readiness always reflect the complete dataset.
 
+## Data retention and session behavior
+
+CampaignGuard keeps workspaces, audiences, presets, policy settings, comparison baselines, corrections, duplicate decisions, and review history in page memory for the current session. The full retention decision is recorded in [RETENTION.md](RETENTION.md).
+
+- **Navigation:** Switching between the standalone validator, campaigns, and **Manage audience** keeps each context's accepted state in page memory; views restore only their own context. Unfinished reads, previews, errors, and unsaved editor input are discarded on a context switch. Standalone activity does not create campaign history.
+- **Archive and restore:** Archiving hides a campaign and makes its audience context inaccessible until restore. Restore reopens the same stable campaign ID, audience context, and review history. Archive status is not versioned.
+- **Replaced versus failed imports:** A successful replacement becomes the current audience and adds a new review version with aggregate counts. A cancelled or rejected replacement clears live results and keeps downloads disabled while preserving the last accepted audience evidence for history; configuration changes until the next accepted import are shown as pending reevaluation.
+- **Reload:** Reloading clears all app-managed state, including workspace metadata, active and archived campaigns, campaign and standalone audiences, saved session mapping presets, suppression lists, corrections, duplicate decisions, comparison baselines, and review history. The app also uses no local storage, session storage, IndexedDB, cookies, or backend storage.
+- **Downloads:** **Export eligible CSV**, **Export segment CSV**, **Download validation report**, and **Download template** create files saved by your browser outside the app session. Reload leaves saved files untouched. CampaignGuard does not track or delete them, and you can manually import a compatible saved CSV. Reports and eligible exports can contain contact data. Filenames and free-text campaign metadata can also contain sensitive details.
+
 ## Privacy
 
-All contact processing happens in browser memory. Imports and exports make no network requests, runtime assets are bundled locally, and imported values are rendered as text rather than HTML. No contact data is persisted, sent to a server, or stored in local storage by this app.
+All contact processing happens in browser memory. Imports and exports make no network requests, runtime assets are bundled locally, and imported values are rendered as text rather than HTML. Review version history stores aggregate evidence and metadata only, never recipient rows, raw CSV, suppression entries, or correction values. No contact data is persisted, sent to a server, or stored in local storage, session storage, IndexedDB, or cookies by this app; user-downloaded CSV files are separate files on the user's device.
 
 ## Limitations
 
 - Email syntax validation does not check mailbox existence or deliverability.
 - The app relies on the source data for marketing consent; it does not independently verify consent.
-- Data exists only for the current browser session and is cleared on reload.
+- App-managed session data clears on reload. User-saved downloads are separate files.
 - There is no backend, database, authentication, API integration, campaign sending, or enrichment.
 - The simple email rule intentionally accepts more addresses than a full RFC-style validator.
 
@@ -123,5 +187,5 @@ CampaignGuard was built as a portfolio example with an AI coding agent working f
 - Configurable validation and segmentation rules per campaign.
 - Duplicate-contact review and merge workflow.
 - More detailed email validation without external network checks.
-- Import history or saved workspaces with explicit privacy controls.
+- Explicit workspace file export/import or opt-in browser storage after an approved retention design.
 - Additional accessibility refinements and internationalized labels.

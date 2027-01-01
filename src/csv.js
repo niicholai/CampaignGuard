@@ -61,7 +61,11 @@ function describeParseError(error) {
   return error.message || 'Malformed CSV'
 }
 
-export function parseCsv(input) {
+export function missingRequiredHeaders(headers) {
+  return REQUIRED_HEADERS.filter((header) => !headers.includes(header))
+}
+
+export function parseCsvStructure(input) {
   const text = typeof input === 'string' ? input.replace(/^\uFEFF/, '') : ''
   const cleanedText = removeEmptyLinesOutsideQuotes(text)
   const result = Papa.parse(cleanedText, {
@@ -101,14 +105,6 @@ export function parseCsv(input) {
     )
   }
 
-  const missing = REQUIRED_HEADERS.filter((header) => !headers.includes(header))
-  if (missing.length > 0) {
-    return failure(
-      'MISSING_HEADERS',
-      `Missing required header(s): ${missing.join(', ')}.`,
-    )
-  }
-
   const records = []
   const dataRows = rows.slice(1)
   for (let index = 0; index < dataRows.length; index += 1) {
@@ -131,4 +127,19 @@ export function parseCsv(input) {
   }
 
   return { ok: true, headers, records }
+}
+
+export function parseCsv(input) {
+  const structure = parseCsvStructure(input)
+  if (!structure.ok) return structure
+
+  const missing = missingRequiredHeaders(structure.headers)
+  if (missing.length > 0) {
+    return failure(
+      'MISSING_HEADERS',
+      `Missing required header(s): ${missing.join(', ')}.`,
+    )
+  }
+
+  return structure
 }

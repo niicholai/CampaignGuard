@@ -1,0 +1,124 @@
+import { describe, expect, it } from 'vitest'
+import {
+  STANDALONE_CONTEXT_KEY,
+  createAudienceContextState,
+  createContextStore,
+  ensureContext,
+  getContext,
+  setContext,
+} from '../src/contexts.js'
+import { ALL_ISSUES } from '../src/filters.js'
+import { ALL_SOURCES } from '../src/campaign.js'
+
+describe('Audience context isolation', () => {
+  it('creates a standalone context and independent empty campaign contexts', () => {
+    const store = createContextStore()
+    expect(Array.from(store.contexts.keys())).toEqual([STANDALONE_CONTEXT_KEY])
+    const standalone = getContext(store, STANDALONE_CONTEXT_KEY)
+    expect(standalone).toEqual({
+      currentBaseAnalysis: null,
+      currentAnalysis: null,
+      activeSuppressionSummary: null,
+      statusMessage: 'No dataset loaded.',
+      activeSuppressionList: null,
+      suppressionVersion: 0,
+      audienceRevision: 0,
+      reviewHistory: { nextVersionNumber: 1, versions: [] },
+      lastAcceptedAudience: null,
+      requireAcquisitionSource: false,
+      sessionMappingPreset: null,
+      comparisonBaseline: null,
+      corrections: {},
+      correctionLog: [],
+      duplicateDecisions: {},
+      duplicateDecisionNotice: '',
+      selectedIssueFilter: ALL_ISSUES,
+      searchQuery: '',
+      currentPage: 1,
+      campaignLoanInterest: '',
+      campaignSource: ALL_SOURCES,
+    })
+
+    const campaignOne = ensureContext(store, 'campaign-1')
+    const campaignTwo = ensureContext(store, 'campaign-2')
+    expect(campaignOne).not.toBe(campaignTwo)
+    expect(campaignOne).not.toBe(standalone)
+    expect(campaignOne.currentAnalysis).toBeNull()
+    expect(campaignOne.activeSuppressionList).toBeNull()
+  })
+
+  it('keeps policy, overlay, baseline, and selection state isolated by context', () => {
+    const store = createContextStore()
+    const campaign = ensureContext(store, 'campaign-1')
+    campaign.requireAcquisitionSource = true
+    campaign.activeSuppressionList = { version: 1, rows: [] }
+    campaign.corrections = { '1': { first_name: 'Ada' } }
+    campaign.correctionLog = [
+      { recordNumber: 1, field: 'first_name', before: '', after: 'Ada' },
+    ]
+    campaign.duplicateDecisions = {
+      'dup@example.test': { action: 'exclude' },
+    }
+    campaign.comparisonBaseline = { importRef: { importId: 'campaign-import' } }
+    campaign.lastAcceptedAudience = {
+      importMetadata: { importId: 'import-1' },
+      revision: 2,
+      metrics: { total: 3, eligible: 2, flagged: 1 },
+    }
+    campaign.selectedIssueFilter = 'Duplicate email'
+    campaign.searchQuery = 'ada'
+    campaign.currentPage = 2
+    campaign.campaignLoanInterest = 'bridge'
+    campaign.campaignSource = 'event'
+    setContext(store, 'campaign-1', campaign)
+
+    const standalone = getContext(store, STANDALONE_CONTEXT_KEY)
+    const other = ensureContext(store, 'campaign-2')
+    expect(standalone.requireAcquisitionSource).toBe(false)
+    expect(standalone.activeSuppressionList).toBeNull()
+    expect(standalone.corrections).toEqual({})
+    expect(standalone.duplicateDecisions).toEqual({})
+    expect(standalone.comparisonBaseline).toBeNull()
+    expect(standalone.selectedIssueFilter).toBe(ALL_ISSUES)
+    expect(standalone.searchQuery).toBe('')
+    expect(standalone.currentPage).toBe(1)
+    expect(standalone.reviewHistory).toEqual({ nextVersionNumber: 1, versions: [] })
+    expect(standalone.audienceRevision).toBe(0)
+    expect(standalone.lastAcceptedAudience).toBeNull()
+    expect(other.requireAcquisitionSource).toBe(false)
+    expect(other.audienceRevision).toBe(0)
+    expect(other.reviewHistory).toEqual({ nextVersionNumber: 1, versions: [] })
+    expect(other.reviewHistory).not.toBe(standalone.reviewHistory)
+    expect(other.lastAcceptedAudience).toBeNull()
+    expect(other.campaignLoanInterest).toBe('')
+    expect(other.campaignSource).toBe(ALL_SOURCES)
+    expect(getContext(store, 'campaign-1')).toMatchObject({
+      requireAcquisitionSource: true,
+      audienceRevision: 0,
+      lastAcceptedAudience: {
+        importMetadata: { importId: 'import-1' },
+        revision: 2,
+      },
+      selectedIssueFilter: 'Duplicate email',
+      searchQuery: 'ada',
+      currentPage: 2,
+      campaignLoanInterest: 'bridge',
+      campaignSource: 'event',
+    })
+  })
+
+  it('creates fresh default states for every call', () => {
+    const first = createAudienceContextState()
+    const second = createAudienceContextState()
+    first.corrections['1'] = { email: 'x@example.test' }
+    first.correctionLog.push({ recordNumber: 1 })
+    first.reviewHistory.versions.push({ versionId: 'campaign-1-v1' })
+    first.audienceRevision = 4
+    first.lastAcceptedAudience = { revision: 4 }
+    expect(second.corrections).toEqual({})
+    expect(second.correctionLog).toEqual([])
+    expect(second.reviewHistory).toEqual({ nextVersionNumber: 1, versions: [] })
+    expect(second.audienceRevision).toBe(0)
+    expect(second.lastAcceptedAudience).toBeNull()
+  })
+})

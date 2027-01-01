@@ -1,0 +1,8 @@
+Contact Email,Given Name,Opt-In,Interest,Acquisition channel
+maya.chen@example.test,Maya,yes,Bridge,event
+liam.ortiz@example.test,Liam, YES ,rental,referral
+noah.patel@example.test,,yes,construction,event
+maya.chen@example.test,Maya,yes,rental,event
+bad-email,Zoë,no,bridge,partner
+,Ines,yes,bridge,
+priya.nair@example.test,Priya,yes,Bridge,event
