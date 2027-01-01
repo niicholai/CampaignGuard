@@ -855,6 +855,13 @@ All milestones M1–M5 are Done. No open blockers.
 - The browser walkthrough used the Vite dev server, not a `dist/` preview; the production build itself passed.
 - Keyboard tab traversal of the new suppression-requirement checkbox and gate lists was not separately walked; controls reuse existing Constellation focus styling and native checkbox behavior.
 
+### SonarQube follow-up (PR #5)
+
+- **Changes:** Replaced the four default `.sort()` comparisons in `isPreflightResultStale` with order-independent normalized value comparison, so reordering allowed hosts or required UTM tags stays fresh while adding or removing entries is stale. Replaced flagged regular expressions with bounded character scans for trailing hostname dots and trailing URL punctuation, and replaced Markdown link regex parsing with linear parsing that preserves bare URL handling, link order, and empty/malformed destination findings.
+- **Regression tests:** Extended `test/content-preflight.test.js` from 15 to 18 tests covering reordered vs added/removed policy entries, multiple trailing hostname dots, trailing URL punctuation/unmatched wrappers, and linear Markdown parsing after malformed labels.
+- **Checks run:** `npm test` — passed: 24 files, 156 tests. `npm run build` — passed; produced `dist/index.html` and hashed CSS/JS assets (33 modules).
+- **GitHub/SonarQube results on commit `581d2d63f61a58903e915f463a5c4c385fba8b29`:** GitHub `CampaignGuard tests and build` check **passed**; `SonarCloud Code Analysis` check **passed** with **0 annotations**; SonarCloud PR quality gate status **OK** (all five new-code conditions OK). PR #5 remains **draft** targeting `main`; no merge or M23 work started.
+
 ## Next action
 
 M21 and M22 passed review and share `feature/m21-content-preflight`. Keep them together for the GitHub checkpoint. Commit the reviewed changes, push the branch, and open a draft pull request to `main`. Include the 153 passing tests, the production build result, and the recorded browser checks. Draft PR: https://github.com/niicholai/CampaignGuard/pull/5. Wait for owner direction before merging or starting M23.
