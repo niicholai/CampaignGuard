@@ -74,6 +74,14 @@ import {
   getPendingPolicyChanges,
   getPriorReviewVersions,
 } from './review-snapshots.js'
+import {
+  PREFLIGHT_CHECK_STATUSES,
+  cloneContentDraft,
+  createContentDraft,
+  evaluateContentPreflight,
+  isPreflightResultStale,
+} from './content-preflight.js'
+import { evaluatePreflightGates } from './preflight-gates.js'
 
 const SEGMENT_LABELS = [
   ['bridge', 'Bridge'],
@@ -213,6 +221,51 @@ const reviewDiffList = document.querySelector('#review-diff-list')
 const manageCampaignAudienceButton = document.querySelector(
   '#manage-campaign-audience',
 )
+const contentPreflightEmpty = document.querySelector('#content-preflight-empty')
+const contentPreflightForm = document.querySelector('#content-preflight-form')
+const contentInputs = {
+  subject: document.querySelector('#content-subject'),
+  previewText: document.querySelector('#content-preview-text'),
+  body: document.querySelector('#content-body'),
+  allowedHostsInput: document.querySelector('#content-allowed-hosts'),
+  requiredUtmTagsInput: document.querySelector('#content-required-utm'),
+}
+const contentPreflightTracking = document.querySelector(
+  '#content-preflight-tracking',
+)
+const rerunContentPreflightButton = document.querySelector(
+  '#rerun-content-preflight',
+)
+const contentPreflightStatus = document.querySelector(
+  '#content-preflight-status',
+)
+const contentPreflightStale = document.querySelector('#content-preflight-stale')
+const contentPreflightResults = document.querySelector(
+  '#content-preflight-results',
+)
+const contentPreflightChecks = document.querySelector(
+  '#content-preflight-checks',
+)
+const contentPreflightNoFindings = document.querySelector(
+  '#content-preflight-no-findings',
+)
+const contentPreflightFindings = document.querySelector(
+  '#content-preflight-findings',
+)
+const requireSuppressionListCheckbox = document.querySelector(
+  '#preflight-require-suppression',
+)
+const preflightGatesStatus = document.querySelector('#preflight-gates-status')
+const preflightHistoricalEvidence = document.querySelector(
+  '#preflight-historical-evidence',
+)
+const preflightGateChecks = document.querySelector('#preflight-gate-checks')
+const preflightGateNoFindings = document.querySelector(
+  '#preflight-gate-no-findings',
+)
+const preflightGateFindings = document.querySelector(
+  '#preflight-gate-findings',
+)
 const contextBanner = document.querySelector('#context-banner')
 const contextCampaignName = document.querySelector('#context-campaign-name')
 const returnToCampaignButton = document.querySelector('#return-to-campaign')
@@ -274,6 +327,9 @@ let requireAcquisitionSource = false
 let audienceRevision = 0
 let reviewHistory = createReviewHistory()
 let lastAcceptedAudience = null
+let contentDraft = createContentDraft()
+let contentPreflight = null
+let requireSuppressionList = false
 const selectedPriorVersionByCampaign = new Map()
 let workspace = createWorkspace()
 let activeCampaignId = null
@@ -343,6 +399,7 @@ function showError(message) {
   clearActiveDataset()
   closeMappingPanel()
   syncAudienceFeedbackVisibility()
+  refreshPreflightUI()
 }
 
 function clearError() {
@@ -527,6 +584,7 @@ function openMappingReview(structure, statusMessage, fileName) {
   }
   renderMappingPreview(structure)
   renderMappingFeedback()
+  refreshPreflightUI()
 }
 
 function renderSummary(metrics) {
@@ -1865,6 +1923,7 @@ function showAnalysis(result, statusMessage, metadataInput = {}) {
   sourceFilterSelect.disabled = false
   renderActiveDashboard()
   syncAudienceFeedbackVisibility()
+  refreshPreflightUI()
 }
 
 function processText(text, statusMessage) {
@@ -1924,6 +1983,7 @@ async function handleFile(file) {
     syncAudienceFeedbackVisibility()
   }
   setStatus(`Reading ${file.name}…`)
+  refreshPreflightUI()
   try {
     const buffer = await file.arrayBuffer()
     if (token !== importToken) return
@@ -1952,6 +2012,7 @@ function handleSuppressionFailure(message) {
   showSuppressionError(message)
   refreshSuppressionLock()
   renderSuppressionPanel()
+  refreshPreflightUI()
 }
 
 function processSuppressionText(text, fileName) {
@@ -1967,6 +2028,7 @@ function processSuppressionText(text, fileName) {
   clearSuppressionError()
   refreshSuppressionLock()
   renderSuppressionPanel()
+  refreshPreflightUI()
 }
 
 async function handleSuppressionFile(file) {
@@ -1979,6 +2041,7 @@ async function handleSuppressionFile(file) {
   renderSuppressionPreview()
   refreshSuppressionLock()
   renderSuppressionPanel()
+  refreshPreflightUI()
   try {
     const buffer = await file.arrayBuffer()
     if (token !== suppressionToken) return
@@ -2032,6 +2095,7 @@ applySuppressionButton.addEventListener('click', () => {
   recomputeEffectiveAnalysis()
   recordActiveAudienceChange()
   renderActiveDashboard()
+  refreshPreflightUI()
 })
 
 cancelSuppressionButton.addEventListener('click', () => {
@@ -2042,6 +2106,7 @@ cancelSuppressionButton.addEventListener('click', () => {
   clearSuppressionError()
   refreshSuppressionLock()
   renderSuppressionPanel()
+  refreshPreflightUI()
 })
 
 dismissSuppressionErrorButton.addEventListener('click', () => {
@@ -2049,6 +2114,7 @@ dismissSuppressionErrorButton.addEventListener('click', () => {
   clearSuppressionError()
   refreshSuppressionLock()
   renderSuppressionPanel()
+  refreshPreflightUI()
 })
 
 templateButton.addEventListener('click', () => {
@@ -2092,6 +2158,7 @@ cancelMappingButton.addEventListener('click', () => {
   clearActiveDataset()
   setStatus('Import cancelled.')
   syncAudienceFeedbackVisibility()
+  refreshPreflightUI()
 })
 
 issueFilterSelect.addEventListener('change', () => {
@@ -2279,6 +2346,9 @@ function capturePersistentContextState() {
     currentPage,
     campaignLoanInterest: loanInterestSelect.value,
     campaignSource: sourceFilterSelect.value,
+    contentDraft: cloneContentDraft(contentDraft),
+    contentPreflight,
+    requireSuppressionList,
   }
 }
 
@@ -2319,6 +2389,9 @@ function applyPersistentContextState(state) {
   selectedIssueFilter = value.selectedIssueFilter
   searchQuery = value.searchQuery
   currentPage = value.currentPage
+  contentDraft = cloneContentDraft(value.contentDraft)
+  contentPreflight = value.contentPreflight ?? null
+  requireSuppressionList = Boolean(value.requireSuppressionList)
   return value
 }
 
@@ -2659,6 +2732,7 @@ function renderWorkspace() {
     campaignContextState?.reviewHistory ?? null,
     campaignContextState,
   )
+  renderContentPreflight()
   manageCampaignAudienceButton.disabled = isCreatingCampaign || !activeCampaign
 
   if (isCreatingCampaign) {
@@ -2687,6 +2761,290 @@ function openCampaign(id) {
   fillCampaignForm(campaign)
   renderWorkspace()
   workspaceStatus.textContent = `Opened ${id}.`
+}
+
+function saveCampaignContentState(campaignId, updates) {
+  const state = getContextStateForCampaign(campaignId)
+  setContext(contextStore, campaignId, { ...state, ...updates })
+  if (activeContextKey === campaignId) {
+    if ('contentDraft' in updates) {
+      contentDraft = cloneContentDraft(updates.contentDraft)
+    }
+    if ('contentPreflight' in updates) {
+      contentPreflight = updates.contentPreflight
+    }
+    if ('requireSuppressionList' in updates) {
+      requireSuppressionList = Boolean(updates.requireSuppressionList)
+    }
+  }
+}
+
+function updateCampaignContentDraft(campaignId, field, value) {
+  const state = getContextStateForCampaign(campaignId)
+  const nextDraft = {
+    ...cloneContentDraft(state.contentDraft),
+    [field]: value,
+  }
+  saveCampaignContentState(campaignId, { contentDraft: nextDraft })
+}
+
+function runContentPreflight() {
+  if (isCreatingCampaign || !activeCampaignId) return
+  const campaign = getCampaign(workspace, activeCampaignId)
+  if (!campaign || campaign.archived) return
+  const state = getContextStateForCampaign(campaign.id)
+  const draft = cloneContentDraft(state.contentDraft)
+  const result = evaluateContentPreflight({
+    content: {
+      subject: draft.subject,
+      previewText: draft.previewText,
+      body: draft.body,
+    },
+    policy: {
+      allowedHosts: draft.allowedHostsInput,
+      requiredUtmTags: draft.requiredUtmTagsInput,
+    },
+    campaignTrackingId: campaign.trackingId,
+  })
+  saveCampaignContentState(campaign.id, { contentPreflight: result })
+  renderContentPreflight({ syncInputs: false })
+}
+
+const PREFLIGHT_STATUS_LABELS = {
+  [PREFLIGHT_CHECK_STATUSES.PASSED]: 'Passed',
+  [PREFLIGHT_CHECK_STATUSES.FAILED]: 'Failed',
+  [PREFLIGHT_CHECK_STATUSES.NOT_CHECKED]: 'Not checked',
+  not_applicable: 'Not applicable',
+}
+
+function getHistoricalPreflightEvidence(state) {
+  const versions = state.reviewHistory?.versions ?? []
+  const latest = versions[versions.length - 1]
+  if (!latest?.audience?.importReference) return null
+  return {
+    versionId: latest.versionId,
+    total: latest.audience.total,
+    eligible: latest.audience.eligible,
+    excluded: latest.audience.excluded,
+    suppression: latest.suppression,
+  }
+}
+
+function createPreflightCheckElement(check) {
+  const item = document.createElement('li')
+  item.className = 'preflight-check-item'
+  item.dataset.checkId = check.id
+  item.dataset.status = check.status
+  const label = document.createElement('span')
+  label.className = 'preflight-check-label'
+  label.textContent = check.label
+  const status = document.createElement('span')
+  status.className = 'preflight-check-status'
+  status.textContent =
+    PREFLIGHT_STATUS_LABELS[check.status] ?? check.status
+  const message = document.createElement('span')
+  message.className = 'preflight-check-message'
+  message.textContent = `— ${check.message}`
+  item.append(label, status, message)
+  return item
+}
+
+function createPreflightFindingElement(finding) {
+  const item = document.createElement('li')
+  item.className = 'preflight-finding'
+  item.dataset.ruleId = finding.ruleId
+  const title = document.createElement('p')
+  title.className = 'preflight-finding-title'
+  title.textContent = `${finding.ruleLabel} · ${finding.severityLabel}`
+  const meta = document.createElement('p')
+  meta.textContent = `${finding.location} · ${finding.evidence}`
+  const message = document.createElement('p')
+  message.textContent = finding.message
+  const fix = document.createElement('p')
+  fix.className = 'preflight-finding-fix'
+  fix.textContent = `Fix: ${finding.fix}`
+  const rule = document.createElement('p')
+  rule.className = 'preflight-finding-rule'
+  rule.textContent = `Rule: ${finding.ruleId} · Check: ${finding.checkLabel} · ${PREFLIGHT_STATUS_LABELS[finding.status] ?? finding.status}`
+  item.append(title, meta, message, fix, rule)
+  return item
+}
+
+function renderPreflightGates(gateResult) {
+  const summary = gateResult.summary
+  const checkWord = (count) => (count === 1 ? 'check' : 'checks')
+  if (summary.findingCount > 0) {
+    preflightGatesStatus.textContent = `Gates blocked: ${summary.findingCount} blocking finding${summary.findingCount === 1 ? '' : 's'} across ${summary.failedChecks} failed ${checkWord(summary.failedChecks)}${summary.notCheckedChecks > 0 ? `; ${summary.notCheckedChecks} ${checkWord(summary.notCheckedChecks)} not checked` : ''}${summary.notApplicableChecks > 0 ? `; ${summary.notApplicableChecks} ${checkWord(summary.notApplicableChecks)} not applicable` : ''}.`
+  } else if (summary.notCheckedChecks > 0) {
+    preflightGatesStatus.textContent = `No blocking gate findings, but ${summary.notCheckedChecks} ${checkWord(summary.notCheckedChecks)} ${summary.notCheckedChecks === 1 ? 'is' : 'are'} not checked${summary.notApplicableChecks > 0 ? `; ${summary.notApplicableChecks} ${checkWord(summary.notApplicableChecks)} not applicable` : ''}.`
+  } else if (summary.notApplicableChecks > 0) {
+    preflightGatesStatus.textContent = `All applicable audience and suppression gates passed; ${summary.notApplicableChecks} ${checkWord(summary.notApplicableChecks)} not applicable.`
+  } else {
+    preflightGatesStatus.textContent =
+      'All audience and suppression gates passed.'
+  }
+
+  const historical = gateResult.historicalEvidence
+  if (historical) {
+    preflightHistoricalEvidence.hidden = false
+    preflightHistoricalEvidence.textContent = `Historical evidence from review version ${historical.versionId}: ${historical.total} accepted · ${historical.eligible} eligible · ${historical.excluded} excluded · ${formatSuppressionSnapshot(historical.suppression)}. Historical snapshots cannot satisfy current gates.`
+  } else {
+    preflightHistoricalEvidence.textContent = ''
+    preflightHistoricalEvidence.hidden = true
+  }
+
+  preflightGateChecks.replaceChildren()
+  for (const check of gateResult.checks) {
+    preflightGateChecks.append(createPreflightCheckElement(check))
+  }
+  preflightGateFindings.replaceChildren()
+  preflightGateNoFindings.hidden = gateResult.findings.length > 0
+  preflightGateNoFindings.textContent =
+    gateResult.findings.length === 0
+      ? summary.notCheckedChecks > 0
+        ? 'No blocking gate findings from the current state. Checks marked Not checked could not run.'
+        : 'No blocking gate findings from the current state.'
+      : ''
+  for (const finding of gateResult.findings) {
+    preflightGateFindings.append(createPreflightFindingElement(finding))
+  }
+}
+
+function renderContentPreflight({ syncInputs = true } = {}) {
+  const campaign = activeCampaignId
+    ? getCampaign(workspace, activeCampaignId)
+    : null
+  const available = Boolean(
+    campaign && !campaign.archived && !isCreatingCampaign,
+  )
+  contentPreflightEmpty.hidden = available
+  contentPreflightForm.hidden = !available
+  if (!available) {
+    contentPreflightEmpty.textContent = isCreatingCampaign
+      ? 'Save the campaign to edit its content and run preflight checks.'
+      : 'Select a saved campaign to edit content and run preflight checks.'
+    contentPreflightTracking.textContent = ''
+    contentPreflightStatus.textContent = ''
+    contentPreflightStale.textContent = ''
+    contentPreflightStale.hidden = true
+    contentPreflightResults.hidden = true
+    contentPreflightChecks.replaceChildren()
+    contentPreflightFindings.replaceChildren()
+    contentPreflightNoFindings.textContent = ''
+    contentPreflightNoFindings.hidden = true
+    preflightGatesStatus.textContent = ''
+    preflightHistoricalEvidence.textContent = ''
+    preflightHistoricalEvidence.hidden = true
+    preflightGateChecks.replaceChildren()
+    preflightGateFindings.replaceChildren()
+    preflightGateNoFindings.textContent = ''
+    preflightGateNoFindings.hidden = true
+    requireSuppressionListCheckbox.checked = false
+    rerunContentPreflightButton.textContent = 'Run preflight checks'
+    return
+  }
+
+  const state = getContextStateForCampaign(campaign.id)
+  const draft = cloneContentDraft(state.contentDraft)
+  const preflight = state.contentPreflight ?? null
+  if (syncInputs) {
+    for (const [field, input] of Object.entries(contentInputs)) {
+      input.value = draft[field] ?? ''
+    }
+    requireSuppressionListCheckbox.checked = Boolean(
+      state.requireSuppressionList,
+    )
+  }
+
+  const gateResult = evaluatePreflightGates({
+    currentAnalysis: state.currentAnalysis ?? null,
+    activeSuppressionList: state.activeSuppressionList ?? null,
+    activeSuppressionSummary: state.activeSuppressionSummary ?? null,
+    requireSuppressionList: Boolean(state.requireSuppressionList),
+    audienceReplacementPending:
+      activeCampaignId === activeContextKey &&
+      (audienceReadPending || Boolean(pendingMapping)),
+    suppressionReplacementPending:
+      activeCampaignId === activeContextKey &&
+      (suppressionReadPending ||
+        Boolean(suppressionPreview) ||
+        suppressionErrorLocked),
+    historicalEvidence: getHistoricalPreflightEvidence(state),
+  })
+  renderPreflightGates(gateResult)
+
+  contentPreflightTracking.textContent = campaign.trackingId
+    ? `Campaign tracking ID used for utm_campaign matching: ${campaign.trackingId}`
+    : 'Campaign tracking ID is not set; the tracking match check will report Not checked.'
+  rerunContentPreflightButton.textContent = preflight
+    ? 'Rerun preflight checks'
+    : 'Run preflight checks'
+
+  if (!preflight) {
+    contentPreflightStatus.textContent =
+      'Content checks not run yet. Enter content and policy inputs, then choose Run preflight checks.'
+    contentPreflightStale.textContent = ''
+    contentPreflightStale.hidden = true
+    contentPreflightResults.hidden = true
+    contentPreflightChecks.replaceChildren()
+    contentPreflightFindings.replaceChildren()
+    contentPreflightNoFindings.textContent = ''
+    contentPreflightNoFindings.hidden = true
+    return
+  }
+
+  const stale = isPreflightResultStale(preflight, {
+    content: {
+      subject: draft.subject,
+      previewText: draft.previewText,
+      body: draft.body,
+    },
+    policy: {
+      allowedHosts: draft.allowedHostsInput,
+      requiredUtmTags: draft.requiredUtmTagsInput,
+    },
+    campaignTrackingId: campaign.trackingId,
+  })
+  contentPreflightStale.hidden = !stale
+  contentPreflightStale.textContent = stale
+    ? 'Content, policy, or campaign tracking ID changed since the last check. Rerun checks to update findings.'
+    : ''
+
+  const summary = preflight.summary
+  const checkWord = (count) => (count === 1 ? 'check' : 'checks')
+  if (summary.findingCount > 0) {
+    contentPreflightStatus.textContent = `Content preflight found ${summary.findingCount} finding${summary.findingCount === 1 ? '' : 's'} across ${summary.failedChecks} failed ${checkWord(summary.failedChecks)}${summary.notCheckedChecks > 0 ? `; ${summary.notCheckedChecks} ${checkWord(summary.notCheckedChecks)} not checked` : ''}.`
+  } else if (summary.notCheckedChecks > 0) {
+    contentPreflightStatus.textContent = `No content findings from the last run, but ${summary.notCheckedChecks} ${checkWord(summary.notCheckedChecks)} could not run and ${summary.notCheckedChecks === 1 ? 'is' : 'are'} not checked.`
+  } else {
+    contentPreflightStatus.textContent = `Content preflight passed all ${preflight.checks.length} checks with no findings.`
+  }
+
+  contentPreflightResults.hidden = false
+  contentPreflightChecks.replaceChildren()
+  for (const check of preflight.checks) {
+    contentPreflightChecks.append(createPreflightCheckElement(check))
+  }
+
+  contentPreflightFindings.replaceChildren()
+  contentPreflightNoFindings.hidden = preflight.findings.length > 0
+  contentPreflightNoFindings.textContent =
+    preflight.findings.length === 0
+      ? summary.notCheckedChecks > 0
+        ? 'No content findings from the last preflight run. Checks marked Not checked could not run.'
+        : 'No content findings from the last preflight run.'
+      : ''
+  for (const finding of preflight.findings) {
+    contentPreflightFindings.append(createPreflightFindingElement(finding))
+  }
+}
+
+function refreshPreflightUI() {
+  if (!workspaceView.hidden) {
+    renderWorkspace()
+  } else {
+    renderContentPreflight()
+  }
 }
 
 function duplicateCampaignById(id) {
@@ -2873,6 +3231,28 @@ for (const button of sectionNavButtons) {
     showAudienceSection(button.dataset.section)
   })
 }
+
+for (const [field, input] of Object.entries(contentInputs)) {
+  input.addEventListener('input', () => {
+    if (isCreatingCampaign || !activeCampaignId) return
+    const campaign = getCampaign(workspace, activeCampaignId)
+    if (!campaign || campaign.archived) return
+    updateCampaignContentDraft(campaign.id, field, input.value)
+    renderContentPreflight({ syncInputs: false })
+  })
+}
+
+requireSuppressionListCheckbox.addEventListener('change', () => {
+  if (isCreatingCampaign || !activeCampaignId) return
+  const campaign = getCampaign(workspace, activeCampaignId)
+  if (!campaign || campaign.archived) return
+  saveCampaignContentState(campaign.id, {
+    requireSuppressionList: requireSuppressionListCheckbox.checked,
+  })
+  renderContentPreflight({ syncInputs: false })
+})
+
+rerunContentPreflightButton.addEventListener('click', runContentPreflight)
 
 renderSuppressionPanel()
 renderComparisonPanel()

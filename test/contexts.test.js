@@ -26,6 +26,7 @@ describe('Audience context isolation', () => {
       reviewHistory: { nextVersionNumber: 1, versions: [] },
       lastAcceptedAudience: null,
       requireAcquisitionSource: false,
+      requireSuppressionList: false,
       sessionMappingPreset: null,
       comparisonBaseline: null,
       corrections: {},
@@ -37,6 +38,14 @@ describe('Audience context isolation', () => {
       currentPage: 1,
       campaignLoanInterest: '',
       campaignSource: ALL_SOURCES,
+      contentDraft: {
+        subject: '',
+        previewText: '',
+        body: '',
+        allowedHostsInput: '',
+        requiredUtmTagsInput: '',
+      },
+      contentPreflight: null,
     })
 
     const campaignOne = ensureContext(store, 'campaign-1')
@@ -51,6 +60,7 @@ describe('Audience context isolation', () => {
     const store = createContextStore()
     const campaign = ensureContext(store, 'campaign-1')
     campaign.requireAcquisitionSource = true
+    campaign.requireSuppressionList = true
     campaign.activeSuppressionList = { version: 1, rows: [] }
     campaign.corrections = { '1': { first_name: 'Ada' } }
     campaign.correctionLog = [
@@ -70,11 +80,24 @@ describe('Audience context isolation', () => {
     campaign.currentPage = 2
     campaign.campaignLoanInterest = 'bridge'
     campaign.campaignSource = 'event'
+    campaign.contentDraft = {
+      subject: 'Bridge offer',
+      previewText: 'Preview',
+      body: 'Body',
+      allowedHostsInput: 'example.test',
+      requiredUtmTagsInput: 'utm_source',
+    }
+    campaign.contentPreflight = {
+      findings: [{ ruleId: 'subject-required' }],
+      checks: [],
+      summary: { findingCount: 1 },
+    }
     setContext(store, 'campaign-1', campaign)
 
     const standalone = getContext(store, STANDALONE_CONTEXT_KEY)
     const other = ensureContext(store, 'campaign-2')
     expect(standalone.requireAcquisitionSource).toBe(false)
+    expect(standalone.requireSuppressionList).toBe(false)
     expect(standalone.activeSuppressionList).toBeNull()
     expect(standalone.corrections).toEqual({})
     expect(standalone.duplicateDecisions).toEqual({})
@@ -86,14 +109,24 @@ describe('Audience context isolation', () => {
     expect(standalone.audienceRevision).toBe(0)
     expect(standalone.lastAcceptedAudience).toBeNull()
     expect(other.requireAcquisitionSource).toBe(false)
+    expect(other.requireSuppressionList).toBe(false)
     expect(other.audienceRevision).toBe(0)
     expect(other.reviewHistory).toEqual({ nextVersionNumber: 1, versions: [] })
     expect(other.reviewHistory).not.toBe(standalone.reviewHistory)
     expect(other.lastAcceptedAudience).toBeNull()
     expect(other.campaignLoanInterest).toBe('')
     expect(other.campaignSource).toBe(ALL_SOURCES)
+    expect(other.contentDraft).toEqual({
+      subject: '',
+      previewText: '',
+      body: '',
+      allowedHostsInput: '',
+      requiredUtmTagsInput: '',
+    })
+    expect(other.contentPreflight).toBeNull()
     expect(getContext(store, 'campaign-1')).toMatchObject({
       requireAcquisitionSource: true,
+      requireSuppressionList: true,
       audienceRevision: 0,
       lastAcceptedAudience: {
         importMetadata: { importId: 'import-1' },
@@ -104,6 +137,16 @@ describe('Audience context isolation', () => {
       currentPage: 2,
       campaignLoanInterest: 'bridge',
       campaignSource: 'event',
+      contentDraft: {
+        subject: 'Bridge offer',
+        previewText: 'Preview',
+        body: 'Body',
+        allowedHostsInput: 'example.test',
+        requiredUtmTagsInput: 'utm_source',
+      },
+      contentPreflight: {
+        findings: [{ ruleId: 'subject-required' }],
+      },
     })
   })
 
@@ -115,10 +158,16 @@ describe('Audience context isolation', () => {
     first.reviewHistory.versions.push({ versionId: 'campaign-1-v1' })
     first.audienceRevision = 4
     first.lastAcceptedAudience = { revision: 4 }
+    first.contentDraft.subject = 'Changed'
+    first.contentPreflight = { findings: [] }
+    first.requireSuppressionList = true
     expect(second.corrections).toEqual({})
     expect(second.correctionLog).toEqual([])
     expect(second.reviewHistory).toEqual({ nextVersionNumber: 1, versions: [] })
     expect(second.audienceRevision).toBe(0)
     expect(second.lastAcceptedAudience).toBeNull()
+    expect(second.contentDraft.subject).toBe('')
+    expect(second.contentPreflight).toBeNull()
+    expect(second.requireSuppressionList).toBe(false)
   })
 })

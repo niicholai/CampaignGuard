@@ -10,6 +10,14 @@ The original MVP was scoped to approximately two hours. Complete one milestone p
 4. Run the milestone checks and repair failures within the milestone. Record actual results in `PROGRESS.md`. If a gate cannot be verified, leave the milestone in progress or blocked and record the reason and exact next check.
 5. End the turn after the current milestone. Summarize changes, checks, and open issues so the next turn can pick up from `PROGRESS.md`.
 
+### Milestone branches and pull requests
+
+1. Use one feature branch and one pull request per independently mergeable milestone by default. Start an independent milestone from updated `main`, for example `feature/m23-versioned-approvals`.
+2. After local verification and milestone review, commit the reviewed changes, push the feature branch to GitHub, and open or update its pull request before starting the next milestone. Open a draft when the pull request is being shared for review before merge approval. Include the milestone scope, verification results, and any outstanding checks. Record the PR link in `PROGRESS.md`.
+3. Keep fixes for review findings on the existing milestone branch and push them to the same pull request.
+4. If the next milestone depends on an unmerged milestone and work needs to continue, branch from the predecessor's pushed commit and target the predecessor's feature branch in the new pull request. After the predecessor merges, retarget the dependent pull request to `main` and verify that its diff contains only the dependent milestone.
+5. A feature-branch push is a review checkpoint. Merge to `main` only after the required checks pass and the project owner approves the merge. Merging to `main` can trigger the GitHub Pages deployment.
+
 ## M1 — Scaffold (10 minutes)
 
 Add a minimal vanilla Vite entry point, package scripts, and a lockfile. Add Papa Parse and Vitest. Set up asset paths for a static deployment under a repository subpath. Keep the existing README for the documentation milestone.

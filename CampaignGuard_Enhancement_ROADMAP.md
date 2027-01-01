@@ -694,6 +694,7 @@ For each approved milestone:
 - Run targeted tests, complete regression suite, production build and relevant browser checks.
 - Document actual evidence and limitations, update progress/changelog, and request independent review.
 - Fix material review findings, rerun affected tests and submit for owner sign-off.
+- Follow the [milestone branch and pull request workflow](ROADMAP.md#milestone-branches-and-pull-requests) for reviewed feature-branch pushes, dependent milestones, and merge approval.
 - Do not merge unfinished work, alter the stable public deployment, or treat a proposed roadmap item as implemented without evidence.
 
 ### Owner decisions to surface early
