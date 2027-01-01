@@ -996,7 +996,7 @@ All milestones M1–M5 are Done. No open blockers.
 
 ## Next action
 
-M25 passed local verification on `feature/m25-campaign-demo` from updated `origin/main`. Stop for local review before commit, push, and M25 pull request creation. After review, open M25 as its own PR to `main`; leave HTML preview for a separate milestone.
+M25 passed local verification on `feature/m25-campaign-demo` from updated `origin/main`. Draft pull request: https://github.com/niicholai/CampaignGuard/pull/8 (targeting `main`). Wait for GitHub CI and SonarQube review and owner approval before merging or starting the next milestone; leave HTML preview for a separate milestone.
 
 ## Update after each milestone
 
