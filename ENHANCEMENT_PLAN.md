@@ -9,7 +9,7 @@
 - All 45 tests and the production build passed. The Windows review used the local Vitest and Vite binaries with `--configLoader runner`. Inspection of the public page confirmed the search and pagination controls and the compiled asset links.
 - Fixture verification used the app’s data modules. The bundled demo returned 10 total, 4 eligible, 6 flagged, 40% readiness, and one eligible Bridge + event contact. The 1,000-record fixture returned 800 eligible, 200 flagged, 80% readiness, eight issue pages, a 50-row duplicate report across two pages, and 360 eligible Bridge contacts.
 - Known gaps relevant to Phase 1 include one fixed input schema, no column mapping or suppression, and no explicit invalid-encoding detection (`File.text()` is the current read path). The progress log also contains historical dependency audit output. Recheck dependencies before the next release and record current findings separately.
-- For implementation, use a local branch such as `feature/m10-csv-mapping` from the verified main commit and carry these planning files into that worktree. Pages deploys automatically on pushes to `main` and also has a manual dispatch. Keep development off `main` and leave the manual deployment workflow untouched. Review each milestone locally, then obtain owner approval before publishing branches, creating tags, merging to `main`, or deploying.
+- The initial enhancement work started on `feature/m10-csv-mapping`. Follow the current [milestone branch and pull request workflow](ROADMAP.md#milestone-branches-and-pull-requests) for subsequent work. GitHub Pages deploys on pushes to `main` and supports manual dispatch. Obtain owner approval before creating release tags, merging to `main`, or manually deploying.
 
 ## Coverage against the proposal
 

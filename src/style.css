@@ -143,7 +143,8 @@ button {
 
 .workspace-list-panel,
 .workspace-editor-panel,
-.workspace-archived-panel {
+.workspace-archived-panel,
+.workspace-preflight-panel {
   padding: 1rem 1.1rem 1.15rem;
   min-width: 0;
 }
@@ -152,8 +153,120 @@ button {
   margin-top: 0.9rem;
 }
 
-.workspace-history-panel {
+.workspace-history-panel,
+.workspace-preflight-panel {
   margin-top: 0.9rem;
+}
+
+.preflight-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.7rem 0.9rem;
+  margin-top: 0.7rem;
+}
+
+.preflight-fields .full-width {
+  grid-column: 1 / -1;
+}
+
+.preflight-fields input,
+.preflight-fields textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.25rem;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius);
+  background: var(--color-panel);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.preflight-fields textarea {
+  resize: vertical;
+}
+
+.preflight-syntax-note {
+  margin: 0.7rem 0 0;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.preflight-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin-top: 0.85rem;
+}
+
+.preflight-policy-toggle {
+  margin-top: 0.15rem;
+}
+
+.preflight-gates {
+  margin-top: 1rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--color-nav-divider);
+}
+
+.preflight-check-list,
+.preflight-findings {
+  list-style: none;
+  margin: 0.5rem 0 1rem;
+  padding: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+
+.preflight-check-item,
+.preflight-finding {
+  border: 1px solid var(--color-border);
+  border-left: 4px solid var(--color-border-strong);
+  border-radius: var(--radius);
+  background: var(--color-row);
+  padding: 0.55rem 0.65rem;
+  overflow-wrap: anywhere;
+}
+
+.preflight-check-item[data-status='passed'] {
+  border-left-color: var(--color-progress);
+}
+
+.preflight-check-item[data-status='failed'] {
+  border-left-color: var(--color-flagged-accent);
+  background: var(--color-flagged-bg);
+}
+
+.preflight-check-item[data-status='not_checked'] {
+  border-left-color: var(--color-accent);
+}
+
+.preflight-check-label,
+.preflight-check-status,
+.preflight-finding-title {
+  font-weight: 600;
+  margin-right: 0.35rem;
+}
+
+.preflight-check-message {
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+}
+
+.preflight-finding {
+  border-left-color: var(--color-flagged-accent);
+  display: grid;
+  gap: 0.25rem;
+}
+
+.preflight-finding p {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.preflight-finding-rule {
+  color: var(--color-text-muted);
+  font-size: 0.8rem;
 }
 
 .review-history-current {
@@ -1690,6 +1803,8 @@ select,
 input[type='search'],
 .campaign-fields input,
 .campaign-fields textarea,
+.preflight-fields input,
+.preflight-fields textarea,
 .correction-field input {
   border-color: var(--color-border-strong);
   background: var(--color-row-alt);

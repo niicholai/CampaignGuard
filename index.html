@@ -1044,6 +1044,162 @@
             </section>
           </div>
           <section
+            id="content-preflight-panel"
+            class="panel workspace-preflight-panel"
+            aria-labelledby="content-preflight-heading"
+          >
+            <h2 id="content-preflight-heading">Campaign preflight</h2>
+            <p class="muted-message">
+              Plain-text content checks and audience and suppression gates
+              stay in page memory per campaign. Audience gates use the current
+              evaluated audience and suppression results; prior review
+              snapshots are historical evidence only. HTML preview and
+              approvals are later milestones.
+            </p>
+            <p id="content-preflight-empty" class="muted-message">
+              Select a saved campaign to edit content and run preflight checks.
+            </p>
+            <div id="content-preflight-form" hidden>
+              <div class="preflight-fields">
+                <label class="field-label full-width" for="content-subject">
+                  Subject
+                  <input
+                    id="content-subject"
+                    name="contentSubject"
+                    type="text"
+                    autocomplete="off"
+                  />
+                </label>
+                <label
+                  class="field-label full-width"
+                  for="content-preview-text"
+                >
+                  Preview text
+                  <input
+                    id="content-preview-text"
+                    name="contentPreviewText"
+                    type="text"
+                    autocomplete="off"
+                  />
+                </label>
+                <label class="field-label full-width" for="content-body">
+                  Plain-text body
+                  <textarea id="content-body" name="contentBody" rows="6"></textarea>
+                </label>
+                <label class="field-label full-width" for="content-allowed-hosts">
+                  Allowed hosts (policy)
+                  <input
+                    id="content-allowed-hosts"
+                    name="contentAllowedHosts"
+                    type="text"
+                    autocomplete="off"
+                    placeholder="example.test, links.example.test"
+                  />
+                </label>
+                <label class="field-label full-width" for="content-required-utm">
+                  Required UTM tags (policy)
+                  <input
+                    id="content-required-utm"
+                    name="contentRequiredUtmTags"
+                    type="text"
+                    autocomplete="off"
+                    placeholder="utm_source, utm_medium, utm_campaign"
+                  />
+                </label>
+                <label
+                  class="rules-toggle preflight-policy-toggle full-width"
+                  for="preflight-require-suppression"
+                >
+                  <input id="preflight-require-suppression" type="checkbox" />
+                  Require suppression list for this campaign
+                </label>
+              </div>
+              <p class="preflight-syntax-note muted-message">
+                Supported first-name merge syntax: {{first_name}} or
+                {{first_name|Fallback}}. Only http(s) links containing :// and
+                markdown link destinations in the plain-text body are checked.
+                Allowed hosts match exactly, ignoring case and port. Required
+                UTM tags are matched as lowercase query parameter names.
+              </p>
+              <p class="preflight-syntax-note muted-message">
+                Suppression-list policy is off by default (no list required).
+                When required, a missing list blocks review, an applied empty
+                (header-only) list satisfies the requirement when evaluated,
+                and an applied list without a current evaluated audience
+                reports Not checked (awaiting reevaluation).
+              </p>
+              <p id="content-preflight-tracking" class="muted-message"></p>
+              <div id="preflight-gates" class="preflight-gates">
+                <h3>Audience and suppression gates</h3>
+                <p
+                  id="preflight-gates-status"
+                  class="muted-message"
+                  role="status"
+                  aria-live="polite"
+                ></p>
+                <p
+                  id="preflight-historical-evidence"
+                  class="muted-message"
+                  hidden
+                ></p>
+                <h4>Gate check status</h4>
+                <ul
+                  id="preflight-gate-checks"
+                  class="preflight-check-list"
+                ></ul>
+                <h4>Gate findings</h4>
+                <p
+                  id="preflight-gate-no-findings"
+                  class="muted-message"
+                  hidden
+                ></p>
+                <ul
+                  id="preflight-gate-findings"
+                  class="preflight-findings"
+                ></ul>
+              </div>
+              <h3>Content checks</h3>
+              <div class="preflight-actions">
+                <button
+                  id="rerun-content-preflight"
+                  class="button primary"
+                  type="button"
+                >
+                  Run preflight checks
+                </button>
+              </div>
+              <p
+                id="content-preflight-status"
+                class="muted-message"
+                role="status"
+                aria-live="polite"
+              ></p>
+              <p
+                id="content-preflight-stale"
+                class="pending-policy-message"
+                role="status"
+                hidden
+              ></p>
+              <div id="content-preflight-results" hidden>
+                <h4>Content check status</h4>
+                <ul
+                  id="content-preflight-checks"
+                  class="preflight-check-list"
+                ></ul>
+                <h4>Content findings</h4>
+                <p
+                  id="content-preflight-no-findings"
+                  class="muted-message"
+                  hidden
+                ></p>
+                <ul
+                  id="content-preflight-findings"
+                  class="preflight-findings"
+                ></ul>
+              </div>
+            </div>
+          </section>
+          <section
             id="review-history-panel"
             class="panel workspace-history-panel"
             aria-labelledby="review-history-heading"
