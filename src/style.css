@@ -297,6 +297,12 @@ button {
   font-weight: 600;
 }
 
+.approval-download-button {
+  justify-self: start;
+  min-height: 2rem;
+  padding: 0.3rem 0.65rem;
+}
+
 .preflight-check-list,
 .preflight-findings {
   list-style: none;

@@ -26,6 +26,7 @@ The screenshot above shows the implemented **Charcoal Lime Constellation** audie
 - Campaign-scoped plain-text content preflight for subject, preview text, and body with deterministic missing-subject, first-name merge fallback, link syntax/host, and UTM findings; explicit allowed-host and required-UTM policy inputs; clear Not checked states; and specific fixes per finding.
 - Campaign-scoped audience and suppression preflight gates using current evaluated analysis: blocks zero-eligible audiences and unresolved suppression conflicts, reports Not checked without a current evaluated audience, shows historical snapshot evidence without satisfying gates, and exposes an explicit per-campaign suppression-list requirement with missing, applied-empty, and awaiting-reevaluation states.
 - Session-only, version-specific simulated approvals with required reviewer labels, fresh content preflight results, passing applicable content and gate checks, blocking unavailable reasons in the UI, recorded aggregate check outcomes/audience/policy references, and version-bound approval history.
+- Privacy-aware JSON review summary download for each recorded simulated approval, using an explicit field allowlist, stable IDs in the filename, simulated/unverified labels, and no recipient rows, source filenames, suppression entries, corrections, email copy, destination URLs, or free-text check evidence.
 - Issue-specific filtering, email/first-name/record-number search, 25-row pagination, match counts, a no-match state, and downloadable validation reports.
 - Eligibility and readiness metrics plus eligible-only segment counts for Bridge, Rental, Construction, and Unsegmented.
 - Campaign selection by loan interest and optional acquisition source with segment CSV export.
@@ -58,6 +59,7 @@ The data layer is independent of the DOM:
 | `src/content-preflight.js` | DOM-independent plain-text content checks for merge fallbacks, link extraction/syntax/hosts, and required UTM parameters. |
 | `src/preflight-gates.js` | DOM-independent audience eligibility, suppression conflict, and required suppression-list gate evaluation from current analysis and suppression results. |
 | `src/approvals.js` | DOM-independent simulated approval readiness checks and immutable version-bound approval records/history. |
+| `src/review-export.js` | Allowlisted versioned JSON review-summary report builder, serializer, and stable filename helper. |
 | `src/export.js` | Four-column eligible export, scoped segment export, validation report export, formula protection, and Papa Parse serialization. |
 | `src/pipeline.js` | `analyzeCsv` composes parsing, validation, metrics, and segments. |
 | `src/main.js` | Dashboard state, file/demo wiring, DOM rendering with `textContent`, and download handling. |
@@ -107,7 +109,7 @@ The workspace keeps campaign metadata in page memory only and clears it on reloa
 - **Duplicate** creates a new internal ID and copies the descriptive fields with a clearly named copy name and a blank tracking ID.
 - Archived campaigns appear in a separate list and have no active editor until restored.
 - The planned send date is a date value only; no send or scheduling operation occurs.
-- Campaigns show **No audience attached yet** until an audience is imported, then show the accepted import reference and readiness counts. Review version history is available for saved campaigns; approvals are simulated and session-only; review export, sharing, demo reset, and persistence are reserved for later milestones. Entered text is rendered as inert text.
+- Campaigns show **No audience attached yet** until an audience is imported, then show the accepted import reference and readiness counts. Review version history is available for saved campaigns; approvals are simulated and session-only; privacy-aware review summary downloads are available for recorded approvals; HTML preview, demo reset, sharing, and persistence are reserved for later milestones. Entered text is rendered as inert text.
 
 ### Campaign audience isolation
 
@@ -140,7 +142,7 @@ Each snapshot captures copied review evidence only:
 - Aggregate accepted, eligible, and excluded counts (unavailable before an audience is attached).
 - Suppression list version/state and the effective ruleset version.
 
-Snapshots exclude recipient rows, raw CSV, suppression entries, correction values, owner label, notes, and archive status. The workspace shows the current version, the full history, and a selectable prior-to-current diff; unavailable audience values are labeled clearly. History explains state changes and preserves aggregate evidence, but cannot reproduce historical recipient lists after replacement. It records no approval, send, or results event, and validation/exports are unchanged.
+Snapshots exclude recipient rows, raw CSV, suppression entries, correction values, owner label, notes, and archive status. The workspace shows the current version, the full history, and a selectable prior-to-current diff; unavailable audience values are labeled clearly. History explains state changes and preserves aggregate evidence, but cannot reproduce historical recipient lists after replacement. It records no send or results event; simulated approvals are recorded separately against immutable review version IDs, and validation/exports are unchanged.
 
 ## CSV schema and example
 
@@ -177,11 +179,17 @@ The validation report exports exactly the flagged records shown by the active is
 
 ## Version approval (M23)
 
-Each saved campaign has a **Version approval** panel. Approvals are simulated local records: reviewer labels are not verified, approvals are session-only and clear on reload, and no send, legal approval, or results event is implied. Review export and demo reset are later milestones.
+Each saved campaign has a **Version approval** panel. Approvals are simulated local records: reviewer labels are not verified, approvals are session-only and clear on reload, and no send, legal approval, or results event is implied. HTML preview and demo reset are later milestones.
 
 Approval of the current review version requires a nonblank reviewer label, fresh content preflight results bound to that review version ID, complete expected check outcomes, and passing results for all applicable content and audience/suppression checks. **Not applicable** checks are allowed; failed mandatory checks, mandatory checks marked **Not checked**, missing/incomplete check outcomes, stale/missing/unbound preflight, version mismatch, pending audience or suppression replacements, and duplicate approval of the same version block the action and are explained in **Why approval is unavailable**. Historical approvals stay visible on their versions even when the current draft, pending replacement, or unavailable audience makes the current state ineligible; the panel distinguishes that historical record from current-state readiness.
 
 Each approval record stores the campaign ID, version ID, reviewer label, timestamp, content/gate check outcomes, aggregate accepted/eligible/excluded counts and readiness, effective ruleset version, and suppression state/version reference. Recipient rows, raw CSV, suppression entries, and correction values are excluded. Review snapshots version content subject/preview/body and review policy inputs (allowed hosts, required UTM tags, require suppression list) alongside tracking ID, audience, suppression, and ruleset references; a meaningful content, policy, tracking ID, audience, or suppression change creates a new version that requires fresh approval. Previous approvals stay visible on the versions they belong to.
+
+## Review summary export (M24)
+
+Each recorded simulated approval in **Approval history** has a **Download review summary** action. It downloads a versioned JSON report (`reportType: "campaignguard-review-summary"`, `schemaVersion: "1.0"`) whose filename includes the stable campaign, review version, and approval IDs: `campaignguard-review-summary-<campaignId>-<versionId>-<approvalId>.json`.
+
+The report is built from that approval's immutable record using an explicit field allowlist: approval/campaign/version IDs, reviewer label marked **unverified**, approval timestamp, simulated labels, aggregate audience counts, ruleset version, suppression state/version reference, and check IDs/scope/statuses. It excludes recipient rows, source filenames, suppression entries, correction values, email copy, destination URLs, content bodies, and free-text check labels/messages/evidence. Only versions with recorded approvals expose the action; unapproved versions and other campaigns cannot download it.
 
 ## Data retention and session behavior
 
@@ -195,13 +203,13 @@ CampaignGuard keeps workspaces, audiences, presets, policy settings, comparison 
 
 ## Privacy
 
-All contact processing happens in browser memory. Imports and exports make no network requests, runtime assets are bundled locally, and imported values are rendered as text rather than HTML. Review version history stores aggregate evidence and metadata only, never recipient rows, raw CSV, suppression entries, or correction values. No contact data is persisted, sent to a server, or stored in local storage, session storage, IndexedDB, or cookies by this app; user-downloaded CSV files are separate files on the user's device.
+All contact processing happens in browser memory. Imports and exports make no network requests, runtime assets are bundled locally, and imported values are rendered as text rather than HTML. Review version history stores aggregate evidence and metadata only, never recipient rows, raw CSV, suppression entries, or correction values. Simulated approval records use the same aggregate evidence and allowlist exclusions; review summary downloads contain only the documented report fields. No contact data is persisted, sent to a server, or stored in local storage, session storage, IndexedDB, or cookies by this app; user-downloaded CSV/JSON files are separate files on the user's device.
 
 ## Limitations
 
 - Email syntax validation does not check mailbox existence or deliverability.
 - The app relies on the source data for marketing consent; it does not independently verify consent.
-- Content preflight checks plain text only. URL syntax and allowed-host checks do not verify live link availability. Audience and suppression gates use the current evaluated audience only; historical snapshots are evidence only. Approvals are simulated, session-only, and do not include review export, HTML preview, demo reset, or persistence.
+- Content preflight checks plain text only. URL syntax and allowed-host checks do not verify live link availability. Audience and suppression gates use the current evaluated audience only; historical snapshots are evidence only. Approvals are simulated, session-only; review summary JSON exports contain allowlisted aggregate/check metadata only and do not include HTML preview, demo reset, or persistence.
 - App-managed session data clears on reload. User-saved downloads are separate files.
 - There is no backend, database, authentication, API integration, campaign sending, or enrichment.
 - The simple email rule intentionally accepts more addresses than a full RFC-style validator.
