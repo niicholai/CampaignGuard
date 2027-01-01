@@ -857,7 +857,7 @@ All milestones M1–M5 are Done. No open blockers.
 
 ## Next action
 
-M21 and M22 passed review and share `feature/m21-content-preflight`. Keep them together for the GitHub checkpoint. Commit the reviewed changes, push the branch, and open a draft pull request to `main`. Include the 153 passing tests, the production build result, and the recorded browser checks. Record the PR link here and wait for owner direction before merging or starting M23.
+M21 and M22 passed review and share `feature/m21-content-preflight`. Keep them together for the GitHub checkpoint. Commit the reviewed changes, push the branch, and open a draft pull request to `main`. Include the 153 passing tests, the production build result, and the recorded browser checks. Draft PR: https://github.com/niicholai/CampaignGuard/pull/5. Wait for owner direction before merging or starting M23.
 
 Start `feature/m23-versioned-approvals` from updated `main` after the M21–M22 pull request merges. If the owner directs M23 to start before the merge, branch from the pushed M22 commit and target `feature/m21-content-preflight` in the M23 pull request. Follow the [milestone branch and pull request workflow](ROADMAP.md#milestone-branches-and-pull-requests) from M23 onward.
 
