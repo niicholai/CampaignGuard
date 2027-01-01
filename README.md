@@ -79,6 +79,10 @@ npm run build   # create the static production build in dist/
 npm run preview # preview the production build locally
 ```
 
+### Pull request checks
+
+Pull requests to `main` require **CampaignGuard tests and build** and **SonarCloud Code Analysis**. Non-draft pull requests from CampaignGuard branches opened by repository collaborators are squash-merged automatically when both checks pass for the current commit. Fork pull requests use the same checks and are merged manually.
+
 ### Demo workflow
 
 1. Select **Load demo** to load the bundled synthetic dataset.
