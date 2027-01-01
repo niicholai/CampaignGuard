@@ -71,6 +71,13 @@ Existing downloads are ordinary user-saved files:
 - **Download validation report** contains flagged rows with record number,
   email, and issues.
 - **Download template** contains a synthetic header/example starter template.
+- **Download review summary** contains an allowlisted JSON report for a recorded
+  simulated approval: approval/campaign/version IDs, reviewer label marked
+  unverified, approval timestamp, simulated labels, aggregate audience counts,
+  ruleset and suppression references, and check IDs/scope/statuses. It excludes
+  recipient rows, source filenames, suppression entries, correction values,
+  email copy, destination URLs, content bodies, and free-text check evidence;
+  the filename uses stable IDs.
 
 Eligible and segment exports and validation reports can contain contact or review
 data. The starter template contains synthetic data. The browser saves these files

@@ -915,9 +915,40 @@ All milestones M1–M5 are Done. No open blockers.
 - Keyboard tab traversal of the reviewer input, approval button, and approval history details was not separately walked; new controls reuse existing Constellation focus styles and native input/button elements.
 - Tracking-ID, audience, suppression, and review-policy edits that require fresh approval were covered by unit tests for version diffing/readiness plus the browser destination-URL edit; they were not separately edited one-by-one in the browser.
 
+## M24 — Privacy-aware review export (Done, local verification)
+
+### Policy decisions recorded before implementation
+
+- **Action and source:** Add **Download review summary** to each recorded simulated approval in approval history. Build the report only from that approval's immutable record, so later versions or changed campaign state cannot alter an older approval's export. Unapproved versions have no approval record or export action.
+- **Report contract:** Download a versioned JSON file with `reportType: "campaignguard-review-summary"` and `schemaVersion: "1.0"`, using stable IDs in the filename: `campaignguard-review-summary-<campaignId>-<versionId>-<approvalId>.json` (filename parts sanitized to safe characters). Include only the explicit allowlist: approval/campaign/version IDs, reviewer label, `reviewerLabelStatus: "unverified"`, approval timestamp, `simulated: true` and `simulatedLabel: "Simulated approval"`, aggregate audience counts (accepted, eligible, excluded, readiness), ruleset version, suppression state/version reference, and check IDs/scope/statuses.
+- **Privacy boundary:** Exclude recipient rows, source filenames and import references, suppression entries/reasons, correction values, free-text campaign metadata, email copy/content bodies, destination URLs, and free-text check labels/messages/evidence. Check outcomes in the report contain only ID, scope, and status. Approval history and report downloads remain session-only/user-downloaded files; demo reset and HTML preview are later milestones.
+
+### Changes
+
+- Added `src/review-export.js` with explicit allowlist constants, report creation/serialization, validation that only simulated approval records with required IDs/labels export, filename sanitization, and stable ID filenames; added 5 tests in `test/review-export.test.js` covering allowlisted fields, excluded sensitive fields/evidence, version/approval binding, filenames, and invalid/unapproved records.
+- Added **Download review summary** button for each approval history item in `src/main.js`, JSON download helper, and button styling; existing CSV downloads reuse the shared text-file download path.
+- Updated README, RETENTION.md, and PROGRESS.md with report fields, exclusions, filenames, and privacy/session limits.
+
+### Checks run
+
+- `npm test` — passed: 26 files, 172 tests.
+- `npm run build` — passed; produced `dist/index.html` and hashed CSS/JS assets (35 modules).
+- Browser (Orca built-in browser at `http://localhost:5196/`, dev server):
+  - Created `M24 Export Campaign` (`campaign-1`), loaded demo, configured clean content/policy, ran preflight, and approved `campaign-1-v7` by Avery with one **Download review summary** button (`version campaign-1-v7`, `approval campaign-1-approval-1`). Edited the destination URL to create `campaign-1-v8`: panel showed v8 not approved with fresh-review reason, v7 remained approved, approval history kept one item/button for v7, and v8 had no download action.
+  - Clicked **Download review summary** for v7 and inspected `campaignguard-review-summary-campaign-1-campaign-1-v7-campaign-1-approval-1.json`: valid JSON with `reportType: "campaignguard-review-summary"`, `schemaVersion: "1.0"`, approval/campaign/version IDs for v7, reviewer `Avery`, `reviewerLabelStatus: "unverified"`, `simulated: true`, `simulatedLabel: "Simulated approval"`, audience counts `10/4/6/40%`, `ruleset-v1`, suppression `state: "none", version: null`, and 9 check outcomes with only `id`/`scope`/`status` (including two gate `not_applicable` outcomes). Grep for recipient/email/URL/source filename/check message/evidence/destination/corrections/rows/filename fields returned `0` matches; v7’s approved evidence remained returned after v8 existed.
+  - Created and approved `M24 Other Campaign` (`campaign-2-v7`, approval `campaign-2-approval-1`, reviewer Blair), confirming its export button was scoped to campaign-2. Switched **Open** back to `campaign-1`: only the `campaign-1-v7`/`campaign-1-approval-1` download button remained, v8 remained unapproved without an export action, and campaign-2’s approval/export was not shown.
+- Changes remain local uncommitted on `feature/m24-review-export` from updated `origin/main`; demo reset, HTML preview, commit, push, PR, merge, and deployment were not performed.
+
+### Unverified checks
+
+- The browser walkthrough used the Vite dev server rather than a `dist/` preview; the production build passed.
+- Keyboard tab traversal of the per-approval download button and approval history controls was not separately walked; the button reuses native button focus styling.
+- Archive/restore preservation of approval download actions was not separately browser-exercised beyond campaign switching and reload state coverage in M23; actions derive from the same per-campaign approval history.
+- Report inspection used the downloaded JSON file from the Orca browser download path; no external report consumer/import path exists in this milestone.
+
 ## Next action
 
-M23 passed local verification on `feature/m23-versioned-approvals` from updated `origin/main`. Draft pull request: https://github.com/niicholai/CampaignGuard/pull/6 (targeting `main`). Wait for GitHub CI and SonarQube review and owner approval before merging or starting M24; leave review export, HTML preview, and demo reset for later milestones.
+M24 passed local verification on `feature/m24-review-export` from updated `origin/main`. Stop for local review before commit, push, and M24 pull request creation. After review, open M24 as its own PR to `main`; leave demo reset and HTML preview for later milestones.
 
 ## Update after each milestone
 

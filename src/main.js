@@ -90,6 +90,10 @@ import {
   getApprovalForVersion,
   recordVersionApproval,
 } from './approvals.js'
+import {
+  getReviewSummaryFilename,
+  serializeReviewSummaryReport,
+} from './review-export.js'
 
 const SEGMENT_LABELS = [
   ['bridge', 'Bridge'],
@@ -2240,8 +2244,8 @@ fileInput.addEventListener('change', () => {
   if (file) handleFile(file)
 })
 
-function downloadCsv(csv, filename) {
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })
+function downloadTextFile(content, filename, mimeType) {
+  const blob = new Blob([content], { type: mimeType })
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
@@ -2250,6 +2254,17 @@ function downloadCsv(csv, filename) {
   link.click()
   link.remove()
   URL.revokeObjectURL(url)
+}
+
+function downloadCsv(csv, filename) {
+  downloadTextFile(csv, filename, 'text/csv;charset=utf-8')
+}
+
+function downloadReviewSummary(approval) {
+  const content = serializeReviewSummaryReport(approval)
+  const filename = getReviewSummaryFilename(approval)
+  if (!content || !filename) return
+  downloadTextFile(content, filename, 'application/json;charset=utf-8')
 }
 
 exportButton.addEventListener('click', () => {
@@ -3238,6 +3253,15 @@ function renderApprovalPanel({ syncInputs = true } = {}) {
     const displayCount = (value) =>
       value === null || value === undefined ? '—' : String(value)
     meta.textContent = `Approved ${approval.approvedAt} · ${displayCount(counts.total)} accepted · ${displayCount(counts.eligible)} eligible · ${displayCount(counts.excluded)} excluded · ${displayCount(counts.readiness)}% readiness · ${approval.rulesetVersion || 'no ruleset'} · ${formatSuppressionSnapshot(approval.suppression)} · Simulated local approval; reviewer label not verified.`
+    const downloadButton = document.createElement('button')
+    downloadButton.type = 'button'
+    downloadButton.className = 'button secondary approval-download-button'
+    downloadButton.textContent = 'Download review summary'
+    downloadButton.dataset.approvalId = approval.approvalId
+    downloadButton.dataset.versionId = approval.versionId
+    downloadButton.addEventListener('click', () =>
+      downloadReviewSummary(approval),
+    )
     const details = document.createElement('details')
     details.className = 'approval-check-details'
     const summary = document.createElement('summary')
@@ -3251,7 +3275,7 @@ function renderApprovalPanel({ syncInputs = true } = {}) {
       list.append(checkItem)
     }
     details.append(summary, list)
-    item.append(title, meta, details)
+    item.append(title, meta, downloadButton, details)
     approvalHistoryList.append(item)
   }
 }
