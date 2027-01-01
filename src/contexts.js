@@ -2,6 +2,7 @@ import { ALL_ISSUES } from './filters.js'
 import { ALL_SOURCES } from './campaign.js'
 import { createReviewHistory } from './review-snapshots.js'
 import { createContentDraft } from './content-preflight.js'
+import { createApprovalHistory } from './approvals.js'
 
 export const STANDALONE_CONTEXT_KEY = 'standalone'
 
@@ -31,6 +32,8 @@ export function createAudienceContextState() {
     campaignSource: ALL_SOURCES,
     contentDraft: createContentDraft(),
     contentPreflight: null,
+    approvalHistory: createApprovalHistory(),
+    approvalReviewerLabel: '',
   }
 }
 

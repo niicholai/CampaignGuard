@@ -13,6 +13,7 @@ import {
   getCurrentReviewVersion,
   getPendingPolicyChanges,
   getPriorReviewVersions,
+  normalizeReviewContent,
 } from '../src/review-snapshots.js'
 
 function campaign(overrides = {}) {
@@ -554,5 +555,118 @@ describe('Review snapshots and diffs', () => {
     )
     expect(formatMetadataSnapshotValue('   ')).toBe('(not set)')
     expect(diffReviewSnapshots(second, second)).toEqual([])
+  })
+
+  it('versions content and review policy changes while ignoring policy order', () => {
+    const content = {
+      subject: 'Bridge offer',
+      previewText: 'Preview',
+      body: 'Apply: https://example.test/apply',
+      allowedHosts: 'links.example.test, example.test...',
+      requiredUtmTags: 'utm_source, utm_campaign',
+      requireSuppressionList: false,
+    }
+    const first = appendReviewSnapshot(
+      createReviewHistory(),
+      snapshotOptions({ content, capturedAt: '2027-01-01T10:00:00.000Z' }),
+    )
+    expect(first.appended).toBe(true)
+    expect(first.snapshot.content).toEqual({
+      subject: 'Bridge offer',
+      previewText: 'Preview',
+      body: 'Apply: https://example.test/apply',
+      allowedHosts: ['example.test', 'links.example.test'],
+      requiredUtmTags: ['utm_campaign', 'utm_source'],
+      requireSuppressionList: false,
+    })
+    expect(Object.isFrozen(first.snapshot.content)).toBe(true)
+    expect(Object.isFrozen(first.snapshot.content.allowedHosts)).toBe(true)
+    expect(
+      normalizeReviewContent({
+        subject: 'Bridge offer',
+        previewText: 'Preview',
+        body: 'Apply: https://example.test/apply',
+        allowedHostsInput: 'example.test, links.example.test',
+        requiredUtmTagsInput: 'utm_campaign, utm_source',
+        requireSuppressionList: false,
+      }),
+    ).toEqual(first.snapshot.content)
+
+    const reordered = appendReviewSnapshot(
+      first.history,
+      snapshotOptions({
+        content: {
+          ...content,
+          allowedHosts: 'example.test, links.example.test',
+          requiredUtmTags: 'utm_campaign, utm_source',
+        },
+        capturedAt: '2027-01-01T10:05:00.000Z',
+      }),
+    )
+    expect(reordered.appended).toBe(false)
+    expect(reordered.history).toBe(first.history)
+
+    const bodyChanged = appendReviewSnapshot(
+      first.history,
+      snapshotOptions({
+        content: {
+          ...content,
+          body: 'Apply: https://example.test/new-destination',
+        },
+        capturedAt: '2027-01-01T10:10:00.000Z',
+      }),
+    )
+    expect(bodyChanged.appended).toBe(true)
+    expect(bodyChanged.snapshot.versionId).toBe('campaign-1-v2')
+    expect(
+      diffReviewSnapshots(first.snapshot, bodyChanged.snapshot),
+    ).toContainEqual({
+      key: 'contentBody',
+      label: 'Plain-text body',
+      before: 'Apply: https://example.test/apply',
+      after: 'Apply: https://example.test/new-destination',
+    })
+
+    const policyChanged = appendReviewSnapshot(
+      bodyChanged.history,
+      snapshotOptions({
+        content: {
+          ...content,
+          body: 'Apply: https://example.test/new-destination',
+          allowedHosts: 'example.test, other.example.test',
+          requiredUtmTags: 'utm_source',
+          requireSuppressionList: true,
+        },
+        capturedAt: '2027-01-01T10:15:00.000Z',
+      }),
+    )
+    expect(policyChanged.appended).toBe(true)
+    expect(policyChanged.snapshot.versionId).toBe('campaign-1-v3')
+    const policyDiff = diffReviewSnapshots(
+      bodyChanged.snapshot,
+      policyChanged.snapshot,
+    )
+    expect(policyDiff).toEqual(
+      expect.arrayContaining([
+        {
+          key: 'contentAllowedHosts',
+          label: 'Allowed hosts policy',
+          before: 'example.test, links.example.test',
+          after: 'example.test, other.example.test',
+        },
+        {
+          key: 'contentRequiredUtmTags',
+          label: 'Required UTM tags policy',
+          before: 'utm_campaign, utm_source',
+          after: 'utm_source',
+        },
+        {
+          key: 'contentRequireSuppressionList',
+          label: 'Require suppression list',
+          before: 'Off',
+          after: 'On',
+        },
+      ]),
+    )
   })
 })

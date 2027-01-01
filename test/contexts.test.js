@@ -46,6 +46,8 @@ describe('Audience context isolation', () => {
         requiredUtmTagsInput: '',
       },
       contentPreflight: null,
+      approvalHistory: { nextApprovalNumber: 1, approvals: [] },
+      approvalReviewerLabel: '',
     })
 
     const campaignOne = ensureContext(store, 'campaign-1')
@@ -92,6 +94,11 @@ describe('Audience context isolation', () => {
       checks: [],
       summary: { findingCount: 1 },
     }
+    campaign.approvalHistory = {
+      nextApprovalNumber: 2,
+      approvals: [{ approvalId: 'campaign-1-approval-1', versionId: 'campaign-1-v1' }],
+    }
+    campaign.approvalReviewerLabel = 'Avery'
     setContext(store, 'campaign-1', campaign)
 
     const standalone = getContext(store, STANDALONE_CONTEXT_KEY)
@@ -124,6 +131,8 @@ describe('Audience context isolation', () => {
       requiredUtmTagsInput: '',
     })
     expect(other.contentPreflight).toBeNull()
+    expect(other.approvalHistory).toEqual({ nextApprovalNumber: 1, approvals: [] })
+    expect(other.approvalReviewerLabel).toBe('')
     expect(getContext(store, 'campaign-1')).toMatchObject({
       requireAcquisitionSource: true,
       requireSuppressionList: true,
@@ -147,6 +156,13 @@ describe('Audience context isolation', () => {
       contentPreflight: {
         findings: [{ ruleId: 'subject-required' }],
       },
+      approvalHistory: {
+        nextApprovalNumber: 2,
+        approvals: [
+          { approvalId: 'campaign-1-approval-1', versionId: 'campaign-1-v1' },
+        ],
+      },
+      approvalReviewerLabel: 'Avery',
     })
   })
 
@@ -161,6 +177,8 @@ describe('Audience context isolation', () => {
     first.contentDraft.subject = 'Changed'
     first.contentPreflight = { findings: [] }
     first.requireSuppressionList = true
+    first.approvalHistory.approvals.push({ approvalId: 'campaign-1-approval-1' })
+    first.approvalReviewerLabel = 'Avery'
     expect(second.corrections).toEqual({})
     expect(second.correctionLog).toEqual([])
     expect(second.reviewHistory).toEqual({ nextVersionNumber: 1, versions: [] })
@@ -169,5 +187,7 @@ describe('Audience context isolation', () => {
     expect(second.contentDraft.subject).toBe('')
     expect(second.contentPreflight).toBeNull()
     expect(second.requireSuppressionList).toBe(false)
+    expect(second.approvalHistory).toEqual({ nextApprovalNumber: 1, approvals: [] })
+    expect(second.approvalReviewerLabel).toBe('')
   })
 })
