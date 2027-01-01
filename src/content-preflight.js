@@ -56,11 +56,14 @@ export function cloneContentDraft(draft = {}) {
   }
 }
 
+function stripTrailingDots(value) {
+  let end = value.length
+  while (end > 0 && value[end - 1] === '.') end -= 1
+  return value.slice(0, end)
+}
+
 function normalizeHost(value) {
-  return String(value ?? '')
-    .trim()
-    .toLowerCase()
-    .replace(/\.+$/, '')
+  return stripTrailingDots(String(value ?? '').trim().toLowerCase())
 }
 
 export function normalizeAllowedHosts(input) {
@@ -121,15 +124,29 @@ function countCharacter(text, character) {
   return count
 }
 
+const TRAILING_URL_PUNCTUATION = '.,;:!?'
+
+function trimTrailingUrlPunctuation(value) {
+  let end = value.length
+  while (end > 0 && TRAILING_URL_PUNCTUATION.includes(value[end - 1])) {
+    end -= 1
+  }
+  return value.slice(0, end)
+}
+
+function isWhitespaceCharacter(character) {
+  return character !== '' && character.trim() === ''
+}
+
 function trimBareCandidate(raw) {
   let candidate = raw
   if (candidate.startsWith('<') && candidate.endsWith('>')) {
     candidate = candidate.slice(1, -1)
   }
-  while (/^[<(\[{]/.test(candidate)) {
+  while (candidate.length > 0 && '<([{'.includes(candidate[0])) {
     candidate = candidate.slice(1)
   }
-  candidate = candidate.replace(/[.,;:!?]+$/g, '')
+  candidate = trimTrailingUrlPunctuation(candidate)
 
   const pairs = [
     ['(', ')'],
@@ -149,26 +166,100 @@ function trimBareCandidate(raw) {
       }
     }
   }
-  return candidate.replace(/[.,;:!?]+$/g, '')
+  return trimTrailingUrlPunctuation(candidate)
 }
 
-export function extractLinks(text) {
-  const source = String(text ?? '')
+function findMarkdownLinks(source) {
   const markers = []
-  const markdownPattern = /\[[^\]\r\n]*\]\(\s*(?:<([^>\r\n]*)>|([^)\s]*))\s*\)/g
-  let markdownMatch
-  while ((markdownMatch = markdownPattern.exec(source)) !== null) {
-    const destination = markdownMatch[1] ?? markdownMatch[2] ?? ''
-    const start = markdownMatch.index
-    const end = start + markdownMatch[0].length
+  let index = 0
+  while (index < source.length) {
+    if (source[index] !== '[') {
+      index += 1
+      continue
+    }
+    const start = index
+    let labelEnd = start + 1
+    while (
+      labelEnd < source.length &&
+      source[labelEnd] !== ']' &&
+      source[labelEnd] !== '\r' &&
+      source[labelEnd] !== '\n'
+    ) {
+      labelEnd += 1
+    }
+    if (labelEnd >= source.length || source[labelEnd] !== ']') {
+      index = labelEnd < source.length ? labelEnd : source.length
+      continue
+    }
+    if (source[labelEnd + 1] !== '(') {
+      index = labelEnd + 1
+      continue
+    }
+    let cursor = labelEnd + 2
+    while (
+      cursor < source.length &&
+      isWhitespaceCharacter(source[cursor])
+    ) {
+      cursor += 1
+    }
+    let destination = ''
+    let parsed = false
+    if (source[cursor] === '<') {
+      let angleEnd = cursor + 1
+      while (
+        angleEnd < source.length &&
+        source[angleEnd] !== '>' &&
+        source[angleEnd] !== '\r' &&
+        source[angleEnd] !== '\n'
+      ) {
+        angleEnd += 1
+      }
+      if (angleEnd < source.length && source[angleEnd] === '>') {
+        destination = source.slice(cursor + 1, angleEnd)
+        cursor = angleEnd + 1
+        parsed = true
+      }
+    }
+    if (!parsed) {
+      const destinationStart = cursor
+      while (
+        cursor < source.length &&
+        source[cursor] !== ')' &&
+        source[cursor] !== '\r' &&
+        source[cursor] !== '\n' &&
+        !isWhitespaceCharacter(source[cursor])
+      ) {
+        cursor += 1
+      }
+      destination = source.slice(destinationStart, cursor)
+      parsed = true
+    }
+    while (
+      cursor < source.length &&
+      isWhitespaceCharacter(source[cursor])
+    ) {
+      cursor += 1
+    }
+    if (cursor >= source.length || source[cursor] !== ')') {
+      index = labelEnd + 1
+      continue
+    }
+    const end = cursor + 1
     markers.push({
-      raw: markdownMatch[0],
+      raw: source.slice(start, end),
       destination: destination.trim(),
       kind: 'markdown',
       start,
       end,
     })
+    index = end
   }
+  return markers
+}
+
+export function extractLinks(text) {
+  const source = String(text ?? '')
+  const markers = findMarkdownLinks(source)
 
   const tokenPattern = /\S+/g
   let tokenMatch
@@ -663,6 +754,14 @@ export function evaluateContentPreflight(input = {}) {
   }
 }
 
+function sameNormalizedValues(left, right) {
+  const leftValues = left ?? []
+  const rightValues = right ?? []
+  if (leftValues.length !== rightValues.length) return false
+  const rightSet = new Set(rightValues)
+  return leftValues.every((value) => rightSet.has(value))
+}
+
 export function isPreflightResultStale(result, input = {}) {
   if (!result?.inputSnapshot) return false
   const allowedHosts = normalizeAllowedHosts(input.policy?.allowedHosts)
@@ -672,10 +771,8 @@ export function isPreflightResultStale(result, input = {}) {
     snapshot.subject !== String(input.content?.subject ?? '') ||
     snapshot.previewText !== String(input.content?.previewText ?? '') ||
     snapshot.body !== String(input.content?.body ?? '') ||
-    [...snapshot.allowedHosts].sort().join('\n') !==
-      [...allowedHosts].sort().join('\n') ||
-    [...snapshot.requiredUtmTags].sort().join('\n') !==
-      [...requiredUtmTags].sort().join('\n') ||
+    !sameNormalizedValues(snapshot.allowedHosts, allowedHosts) ||
+    !sameNormalizedValues(snapshot.requiredUtmTags, requiredUtmTags) ||
     snapshot.campaignTrackingId !== String(input.campaignTrackingId ?? '').trim()
   )
 }

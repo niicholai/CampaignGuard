@@ -63,13 +63,39 @@ describe('Plain-text content preflight', () => {
   })
 
   it('normalizes explicit policy inputs and deduplicates them in order', () => {
-    expect(normalizeAllowedHosts(' Example.Test. , links.example.test\nexample.test ')).toEqual([
+    expect(normalizeAllowedHosts(' Example.Test... , links.example.test\nexample.test ')).toEqual([
       'example.test',
       'links.example.test',
     ])
     expect(
       normalizeRequiredUtmTags('utm_source, UTM_MEDIUM\nutm_source, '),
     ).toEqual(['utm_source', 'utm_medium'])
+  })
+
+  it('trims trailing URL punctuation and unmatched closing wrappers', () => {
+    const links = extractLinks(
+      '(https://example.test/a). <https://example.test/b?utm_source=email>! https://example.test/c...',
+    )
+    expect(links.map((link) => link.destination)).toEqual([
+      'https://example.test/a',
+      'https://example.test/b?utm_source=email',
+      'https://example.test/c',
+    ])
+  })
+
+  it('parses supported markdown links linearly and continues after malformed labels', () => {
+    const links = extractLinks(
+      '[unclosed\n[Good](https://example.test/go) [No link] text [Empty]()',
+    )
+    expect(links.map((link) => link.kind)).toEqual(['markdown', 'markdown'])
+    expect(links.map((link) => link.destination)).toEqual([
+      'https://example.test/go',
+      '',
+    ])
+    expect(links.map((link) => link.raw)).toEqual([
+      '[Good](https://example.test/go)',
+      '[Empty]()',
+    ])
   })
 
   it('reports expected findings for a broken synthetic campaign with specific fixes', () => {
@@ -496,5 +522,60 @@ describe('Plain-text content preflight', () => {
         },
       }),
     ).toBe(false)
+  })
+
+  it('treats reordered policy entries as fresh and added or removed entries as stale', () => {
+    const input = {
+      content: {
+        subject: 'Hello',
+        previewText: '',
+        body: 'https://example.test/a?utm_source=email&utm_campaign=TRK-001',
+      },
+      policy: {
+        allowedHosts: 'example.test, links.example.test',
+        requiredUtmTags: 'utm_source, utm_campaign',
+      },
+      campaignTrackingId: 'TRK-001',
+    }
+    const result = evaluateContentPreflight(input)
+    expect(
+      isPreflightResultStale(result, {
+        ...input,
+        policy: {
+          allowedHosts: 'links.example.test, example.test',
+          requiredUtmTags: 'utm_campaign, utm_source',
+        },
+      }),
+    ).toBe(false)
+    expect(
+      isPreflightResultStale(result, {
+        ...input,
+        policy: {
+          ...input.policy,
+          allowedHosts: 'example.test, links.example.test, extra.example.test',
+        },
+      }),
+    ).toBe(true)
+    expect(
+      isPreflightResultStale(result, {
+        ...input,
+        policy: { ...input.policy, allowedHosts: 'example.test' },
+      }),
+    ).toBe(true)
+    expect(
+      isPreflightResultStale(result, {
+        ...input,
+        policy: {
+          ...input.policy,
+          requiredUtmTags: 'utm_source, utm_campaign, utm_content',
+        },
+      }),
+    ).toBe(true)
+    expect(
+      isPreflightResultStale(result, {
+        ...input,
+        policy: { ...input.policy, requiredUtmTags: 'utm_source' },
+      }),
+    ).toBe(true)
   })
 })
