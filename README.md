@@ -6,9 +6,12 @@ CampaignGuard is a browser-only dashboard for marketing operators who need to re
 
 ![CampaignGuard dashboard showing 1,000 contacts, 800 eligible, 200 flagged, and 80% readiness](design/dashboard-screenshot.png)
 
+The screenshot above shows the implemented **Charcoal Lime Constellation** audience layout with synthetic 1,000-record data: left-side audience navigation, a shared sidebar and action bar color, and lime and amber accents. See the [approved mockup](design/theme-concepts/03-charcoal-lime-a-constellation-sidebar-matched.png) and [design specification](DESIGN.md).
+
 ## Features
 
-- Responsive dark dashboard with distinct initial, error, empty, and processed states.
+- Responsive Charcoal Lime Constellation dashboard with distinct initial, error, empty, and processed states.
+- Six-section audience sidebar in both standalone and campaign contexts: **Overview**, **Validation issues**, **Duplicate review**, **Rules & suppression**, **Segments**, and **Comparison**, with Overview open by default and section changes preserving audience/workflow state.
 - CSV import with schema checks and actionable diagnostics, including record numbers.
 - Deterministic validation for email syntax, duplicate emails, first names, and marketing consent, plus an optional **Require acquisition source** rule.
 - Versioned ruleset summary with **Passed**, **Failed**, **Not checked**, and **Not applicable** rule statuses.
@@ -52,7 +55,7 @@ The data layer is independent of the DOM:
 | `src/export.js` | Four-column eligible export, scoped segment export, validation report export, formula protection, and Papa Parse serialization. |
 | `src/pipeline.js` | `analyzeCsv` composes parsing, validation, metrics, and segments. |
 | `src/main.js` | Dashboard state, file/demo wiring, DOM rendering with `textContent`, and download handling. |
-| `src/style.css` | Responsive layout and the DESIGN.md color tokens. |
+| `src/style.css` | Responsive layout and dashboard styles. |
 | `index.html` | Semantic dashboard shell. |
 
 Control flow: the file picker or **Load demo** sends CSV text to `analyzeCsv`. The result drives the summary cards, validation table, segment bars, and export availability. Imported values are always rendered as text, and the stored values are never mutated by export protection.

@@ -39,590 +39,856 @@
 
       <main>
         <div id="standalone-view">
-        <div id="context-banner" class="context-banner" hidden>
-          <p id="context-campaign-name" class="muted-message"></p>
-          <button
-            id="return-to-campaign"
-            class="button secondary"
-            type="button"
-          >
-            Return to campaign details
-          </button>
-        </div>
-        <section class="topbar" aria-label="Import controls">
-          <div class="title-block">
-            <h1>Campaign readiness</h1>
-            <p id="import-status" class="status" role="status" aria-live="polite">
-              No dataset loaded.
-            </p>
-            <p id="import-metadata" class="import-metadata" hidden></p>
-          </div>
-          <div class="actions">
-            <button id="load-demo" class="button secondary" type="button">
-              Load demo
-            </button>
-            <button id="import-csv" class="button secondary" type="button">
-              Import CSV
-            </button>
-            <button id="download-template" class="button secondary" type="button">
-              Download template
-            </button>
-            <input
-              id="csv-file"
-              class="visually-hidden"
-              type="file"
-              accept=".csv,text/csv"
-              tabindex="-1"
-              aria-label="Choose a CSV file to import"
-            />
-            <button id="export-csv" class="button primary" type="button" disabled>
-              Export eligible CSV
-            </button>
-          </div>
-        </section>
-
-        <p id="import-error" class="error-message" role="alert" hidden></p>
-
-        <section
-          id="mapping-panel"
-          class="panel mapping-panel"
-          aria-labelledby="mapping-heading"
-          hidden
-        >
-          <h2 id="mapping-heading">Map CSV columns</h2>
-          <p class="mapping-help" id="mapping-file-name"></p>
-          <p class="mapping-help">
-            This CSV uses different column names. Match each required field to a
-            CSV column, then apply the mapping. Unmapped extra columns are ignored.
-          </p>
-          <div class="mapping-preset-row">
-            <label class="field-label" for="mapping-preset">
-              Mapping preset
-              <select id="mapping-preset">
-                <option value="">Choose a preset</option>
-                <option value="bundled-crm">Synthetic CRM export</option>
-              </select>
-            </label>
-            <button
-              id="save-mapping-preset"
-              class="button secondary"
-              type="button"
-            >
-              Save mapping for this session
-            </button>
-          </div>
-          <p
-            id="mapping-preset-status"
-            class="muted-message mapping-preset-status"
-            role="status"
-            aria-live="polite"
-          ></p>
-          <div class="mapping-grid">
-            <label class="field-label" for="map-email">
-              Email (required)
-              <select id="map-email"></select>
-            </label>
-            <label class="field-label" for="map-first-name">
-              First name (required)
-              <select id="map-first-name"></select>
-            </label>
-            <label class="field-label" for="map-marketing-consent">
-              Marketing consent (required)
-              <select id="map-marketing-consent"></select>
-            </label>
-            <label class="field-label" for="map-loan-interest">
-              Loan interest (required)
-              <select id="map-loan-interest"></select>
-            </label>
-            <label class="field-label" for="map-source">
-              Source (optional)
-              <select id="map-source"></select>
-            </label>
-            <label class="field-label" for="map-contact-id">
-              Contact ID (optional)
-              <select id="map-contact-id"></select>
-            </label>
-          </div>
-          <p
-            id="mapping-errors"
-            class="error-message mapping-errors"
-            role="alert"
-            hidden
-          ></p>
-          <h3 class="mapping-preview-heading">Preview (first 5 records)</h3>
-          <div
-            id="mapping-preview-wrap"
-            class="table-wrap"
-            role="region"
-            aria-label="CSV preview"
-            tabindex="0"
-          >
-            <table>
-              <thead>
-                <tr id="mapping-preview-head"></tr>
-              </thead>
-              <tbody id="mapping-preview-body"></tbody>
-            </table>
-          </div>
-          <div class="mapping-actions">
-            <button id="apply-mapping" class="button primary" type="button" disabled>
-              Apply mapping
-            </button>
-            <button id="cancel-mapping" class="button secondary" type="button">
-              Cancel
-            </button>
-          </div>
-        </section>
-
-        <section
-          id="suppression-panel"
-          class="panel suppression-panel"
-          aria-labelledby="suppression-heading"
-        >
-          <div class="suppression-header">
-            <h2 id="suppression-heading">Suppression list</h2>
-            <div class="suppression-actions">
-              <button id="import-suppression" class="button secondary" type="button">
-                Import suppression list
+          <section class="action-bar" aria-label="Campaign actions">
+            <div id="context-banner" class="context-banner" hidden>
+              <button
+                id="return-to-campaign"
+                class="button secondary"
+                type="button"
+              >
+                Return to campaign details
+              </button>
+              <p id="context-campaign-name" class="context-campaign-name"></p>
+            </div>
+            <div class="actions">
+              <button id="load-demo" class="button secondary" type="button">
+                Load demo
+              </button>
+              <button id="import-csv" class="button secondary" type="button">
+                Import CSV
+              </button>
+              <button
+                id="download-template"
+                class="button secondary"
+                type="button"
+              >
+                Download template
               </button>
               <input
-                id="suppression-file"
+                id="csv-file"
                 class="visually-hidden"
                 type="file"
                 accept=".csv,text/csv"
                 tabindex="-1"
-                aria-label="Choose a suppression list CSV file"
+                aria-label="Choose a CSV file to import"
               />
-            </div>
-          </div>
-          <p
-            id="suppression-status"
-            class="muted-message"
-            role="status"
-            aria-live="polite"
-          >
-            No suppression list imported.
-          </p>
-          <p id="suppression-reasons" class="muted-message" hidden></p>
-          <div id="suppression-evidence" class="suppression-evidence" hidden>
-            <h3>Suppression match evidence</h3>
-            <p
-              id="suppression-evidence-summary"
-              class="muted-message"
-            ></p>
-            <div
-              class="table-wrap"
-              role="region"
-              aria-label="Suppression match evidence"
-              tabindex="0"
-            >
-              <table>
-                <thead>
-                  <tr>
-                    <th scope="col">Source row</th>
-                    <th scope="col">Status</th>
-                    <th scope="col">Email matches</th>
-                    <th scope="col">Contact ID matches</th>
-                    <th scope="col">Affected audience rows</th>
-                  </tr>
-                </thead>
-                <tbody id="suppression-evidence-body"></tbody>
-              </table>
-            </div>
-          </div>
-          <div id="suppression-preview" hidden>
-            <p id="suppression-preview-file" class="mapping-help"></p>
-            <div
-              class="table-wrap"
-              role="region"
-              aria-label="Suppression list preview"
-              tabindex="0"
-            >
-              <table>
-                <thead>
-                  <tr id="suppression-preview-head"></tr>
-                </thead>
-                <tbody id="suppression-preview-body"></tbody>
-              </table>
-            </div>
-            <div class="mapping-actions">
               <button
-                id="apply-suppression"
+                id="export-csv"
                 class="button primary"
                 type="button"
+                disabled
               >
-                Apply suppression list
-              </button>
-              <button
-                id="cancel-suppression"
-                class="button secondary"
-                type="button"
-              >
-                Cancel
+                Export eligible CSV
               </button>
             </div>
-          </div>
-          <p id="suppression-error" class="error-message" role="alert" hidden></p>
-          <div id="suppression-error-actions" hidden>
-            <button
-              id="dismiss-suppression-error"
-              class="button secondary"
-              type="button"
-            >
-              Dismiss
-            </button>
-          </div>
-        </section>
-
-        <section
-          id="rules-panel"
-          class="panel rules-panel"
-          aria-labelledby="rules-heading"
-        >
-          <div class="rules-header">
-            <h2 id="rules-heading">Validation rules</h2>
-            <label class="rules-toggle" for="require-source">
-              <input id="require-source" type="checkbox" />
-              Require acquisition source
-            </label>
-          </div>
-          <p id="rules-explanation" class="muted-message">
-            When enabled, blank, whitespace-only, or missing source values
-            produce Missing acquisition source and exclude the row. Mandatory
-            checks remain enforced.
-          </p>
-          <p
-            id="rules-version"
-            class="muted-message"
-            role="status"
-            aria-live="polite"
-          >
-            Effective ruleset: ruleset-v1
-          </p>
-          <ul id="rules-status-list" class="rules-list"></ul>
-          <p id="rules-no-audience" class="muted-message">
-            Import an audience to see rule statuses.
-          </p>
-        </section>
-
-        <section
-          id="comparison-panel"
-          class="panel comparison-panel"
-          aria-labelledby="comparison-heading"
-        >
-          <div class="comparison-header">
-            <h2 id="comparison-heading">Audience comparison</h2>
-            <div class="comparison-actions">
-              <button id="set-baseline" class="button secondary" type="button" disabled>
-                Set comparison baseline
-              </button>
-              <button id="clear-baseline" class="button secondary" type="button" disabled>
-                Clear baseline
-              </button>
-            </div>
-          </div>
-          <p
-            id="comparison-status"
-            class="muted-message"
-            role="status"
-            aria-live="polite"
-          >
-            No comparison baseline set.
-          </p>
-          <p
-            id="comparison-baseline-info"
-            class="muted-message comparison-info"
-            hidden
-          ></p>
-          <p
-            id="comparison-current-info"
-            class="muted-message comparison-info"
-            hidden
-          ></p>
-          <p
-            id="comparison-policy-note"
-            class="muted-message comparison-policy-note"
-            hidden
-          ></p>
-          <div id="comparison-results" hidden>
-            <p
-              id="comparison-summary"
-              class="comparison-summary"
-              role="status"
-              aria-live="polite"
-            ></p>
-            <div class="comparison-grid">
-              <section class="comparison-group">
-                <h3>Added</h3>
-                <ul id="comparison-added" class="comparison-list"></ul>
-              </section>
-              <section class="comparison-group">
-                <h3>Removed</h3>
-                <ul id="comparison-removed" class="comparison-list"></ul>
-              </section>
-              <section class="comparison-group">
-                <h3>Changed</h3>
-                <ul id="comparison-changed" class="comparison-list"></ul>
-              </section>
-              <section class="comparison-group">
-                <h3>Unchanged</h3>
-                <ul id="comparison-unchanged" class="comparison-list"></ul>
-              </section>
-              <section class="comparison-group">
-                <h3>Ambiguous</h3>
-                <ul id="comparison-ambiguous" class="comparison-list"></ul>
-              </section>
-            </div>
-          </div>
-        </section>
-
-        <section id="initial-state" class="panel state-panel">
-          <p>Import a CSV file or load the demo dataset to review contact data.</p>
-        </section>
-
-        <div id="dashboard-content" hidden>
-          <section class="summary-cards" aria-label="Campaign summary">
-            <article class="card">
-              <h2 class="card-label">Total records</h2>
-              <p class="card-value" id="metric-total">0</p>
-            </article>
-            <article class="card">
-              <h2 class="card-label">Eligible records</h2>
-              <p class="card-value" id="metric-eligible">0</p>
-            </article>
-            <article class="card">
-              <h2 class="card-label">Flagged records</h2>
-              <p class="card-value" id="metric-flagged">0</p>
-            </article>
-            <article class="card">
-              <h2 class="card-label">Readiness (eligibility)</h2>
-              <p class="card-value" id="metric-readiness">0%</p>
-              <div
-                class="bar-track card-bar"
-                id="readiness-track"
-                role="progressbar"
-                aria-label="Campaign readiness"
-                aria-valuemin="0"
-                aria-valuemax="100"
-                aria-valuenow="0"
-              >
-                <div class="bar-fill" id="readiness-fill"></div>
-              </div>
-            </article>
           </section>
 
-          <section
-            class="panel reconciliation-panel"
-            aria-labelledby="reconciliation-heading"
-          >
-            <h2 id="reconciliation-heading">Audience reconciliation</h2>
-            <p id="reconciliation-summary" class="muted-message"></p>
-            <div class="reconciliation-grid">
-              <div class="reconciliation-group">
-                <h3>Primary dispositions (exclusive)</h3>
-                <ul id="disposition-list" class="reconciliation-list"></ul>
-              </div>
-              <div class="reconciliation-group">
-                <h3>Issue counts (overlapping)</h3>
-                <ul id="issue-count-list" class="reconciliation-list"></ul>
-              </div>
-            </div>
-            <p class="reconciliation-note">
-              Primary disposition precedence: Suppressed, consent not confirmed,
-              invalid or missing required contact data, excluded by duplicate
-              review, then duplicate email; ambiguous flagged rows fall back to
-              Needs review. Issue counts can overlap. Readiness shows eligibility
-              under the current audience rules.
-            </p>
-          </section>
-
-          <section
-            id="duplicate-review-panel"
-            class="panel duplicate-review-panel"
-            aria-labelledby="duplicate-review-heading"
-          >
-            <div class="duplicate-review-header">
-              <h2 id="duplicate-review-heading">Duplicate review</h2>
-              <p id="duplicate-review-summary" class="muted-message"></p>
-            </div>
-            <p
-              id="duplicate-review-notice"
-              class="muted-message"
-              role="status"
-              aria-live="polite"
-              hidden
-            ></p>
-            <p id="duplicate-review-empty" class="muted-message" hidden>
-              No duplicate email groups in the validated audience.
-            </p>
-            <div id="duplicate-groups" class="duplicate-groups"></div>
-          </section>
-
-          <div class="panels">
-            <section class="panel issues-panel" aria-labelledby="issues-heading">
-              <h2 id="issues-heading">Validation issues</h2>
-              <div class="issue-toolbar">
-                <label class="field-label" for="issue-filter">
-                  Issue
-                  <select id="issue-filter" disabled>
-                    <option value="all">All issues</option>
-                  </select>
-                </label>
-                <label class="field-label search-field" for="issue-search">
-                  Search flagged records
-                  <input
-                    id="issue-search"
-                    type="search"
-                    placeholder="Email, first name, or record number"
-                    autocomplete="off"
-                    disabled
-                  />
-                </label>
+          <div class="audience-layout">
+            <aside class="audience-sidebar">
+              <nav class="section-nav" aria-label="Audience sections">
                 <button
-                  id="download-report"
-                  class="button secondary"
+                  id="audience-nav-overview"
+                  class="section-nav-button"
                   type="button"
-                  disabled
+                  data-section="overview"
+                  aria-controls="section-overview"
+                  aria-current="true"
                 >
-                  Download validation report
+                  Overview
                 </button>
-                <p
-                  id="issue-match-count"
-                  class="issue-match-count"
-                  role="status"
-                  aria-live="polite"
-                ></p>
-              </div>
-              <div class="correction-panel">
-                <div class="correction-panel-header">
-                  <h3>Corrections</h3>
-                  <div class="correction-actions">
-                    <button
-                      id="undo-correction"
-                      class="button secondary"
-                      type="button"
-                      disabled
-                    >
-                      Undo last correction
-                    </button>
-                    <button
-                      id="reset-corrections"
-                      class="button secondary"
-                      type="button"
-                      disabled
-                    >
-                      Reset corrections
-                    </button>
-                  </div>
+                <button
+                  id="audience-nav-issues"
+                  class="section-nav-button"
+                  type="button"
+                  data-section="issues"
+                  aria-controls="section-issues"
+                >
+                  Validation issues
+                </button>
+                <button
+                  id="audience-nav-duplicates"
+                  class="section-nav-button"
+                  type="button"
+                  data-section="duplicates"
+                  aria-controls="section-duplicates"
+                >
+                  Duplicate review
+                </button>
+                <button
+                  id="audience-nav-rules"
+                  class="section-nav-button"
+                  type="button"
+                  data-section="rules"
+                  aria-controls="section-rules"
+                >
+                  Rules &amp; suppression
+                </button>
+                <button
+                  id="audience-nav-segments"
+                  class="section-nav-button"
+                  type="button"
+                  data-section="segments"
+                  aria-controls="section-segments"
+                >
+                  Segments
+                </button>
+                <button
+                  id="audience-nav-comparison"
+                  class="section-nav-button"
+                  type="button"
+                  data-section="comparison"
+                  aria-controls="section-comparison"
+                >
+                  Comparison
+                </button>
+              </nav>
+            </aside>
+
+            <div class="audience-content">
+              <div class="audience-heading">
+                <div class="title-block">
+                  <h1>Campaign readiness</h1>
+                  <p
+                    id="import-status"
+                    class="status"
+                    role="status"
+                    aria-live="polite"
+                  >
+                    No dataset loaded.
+                  </p>
+                  <p id="import-metadata" class="import-metadata" hidden></p>
                 </div>
-                <p
-                  id="correction-summary"
-                  class="muted-message"
-                  role="status"
-                  aria-live="polite"
-                ></p>
-                <ul id="correction-log" class="correction-log" hidden></ul>
+                <svg
+                  class="constellation"
+                  viewBox="0 0 230 104"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <g
+                    fill="none"
+                    stroke="#6F8B58"
+                    stroke-width="1"
+                    opacity="0.6"
+                  >
+                    <path d="M18 34 64 18 112 42 162 24 210 48" />
+                    <path d="M64 18 76 74 124 88 162 56 210 48" />
+                    <path d="M112 42 124 88 172 78 162 56" />
+                    <path d="M18 78 48 64 76 74" />
+                  </g>
+                  <g fill="#AAE331">
+                    <circle cx="18" cy="34" r="2.5" />
+                    <circle cx="64" cy="18" r="2" />
+                    <circle cx="112" cy="42" r="3" />
+                    <circle cx="162" cy="24" r="2" />
+                    <circle cx="210" cy="48" r="2.5" />
+                    <circle cx="76" cy="74" r="2" />
+                    <circle cx="124" cy="88" r="2.5" />
+                    <circle cx="172" cy="78" r="2" />
+                    <circle cx="18" cy="78" r="1.75" opacity="0.75" />
+                  </g>
+                </svg>
               </div>
-              <p id="empty-dataset-message" class="muted-message" hidden>
+
+              <p id="import-error" class="error-message" role="alert" hidden></p>
+              <p
+                id="empty-dataset-message"
+                class="muted-message import-feedback-message"
+                role="status"
+                hidden
+              >
                 The CSV contains no contact records.
               </p>
-              <p id="no-issues-message" class="muted-message" hidden>
-                No validation issues found.
-              </p>
-              <p id="no-match-message" class="muted-message" hidden>
-                No flagged records match your filters or search.
-              </p>
-              <div
-                id="issues-table-wrap"
-                class="table-wrap"
-                role="region"
-                aria-label="Validation issues table"
-                tabindex="0"
-              >
-                <table>
-                  <thead>
-                    <tr>
-                      <th scope="col">Record</th>
-                      <th scope="col">Email</th>
-                      <th scope="col">Issues</th>
-                      <th scope="col">Correction</th>
-                    </tr>
-                  </thead>
-                  <tbody id="issues-body"></tbody>
-                </table>
-              </div>
-              <div id="issues-pagination" class="pagination" hidden>
-                <button
-                  id="prev-page"
-                  class="button secondary"
-                  type="button"
-                  disabled
-                >
-                  Previous
-                </button>
-                <p
-                  id="page-status"
-                  class="page-status"
-                  role="status"
-                  aria-live="polite"
-                ></p>
-                <button
-                  id="next-page"
-                  class="button secondary"
-                  type="button"
-                  disabled
-                >
-                  Next
-                </button>
-              </div>
-            </section>
 
-            <section class="panel segments-panel" aria-labelledby="segments-heading">
-              <h2 id="segments-heading">Eligible segments</h2>
-              <ul id="segments-list" class="segments-list"></ul>
-              <p id="export-unavailable-message" class="muted-message" hidden>
-                Export is unavailable because there are no eligible records.
-              </p>
-              <div class="campaign-selection" aria-labelledby="campaign-selection-heading">
-                <h3 id="campaign-selection-heading">Campaign selection</h3>
-                <div class="campaign-controls">
-                  <label class="field-label" for="loan-interest">
-                    Loan interest
-                    <select id="loan-interest" disabled>
-                      <option value="">Select an interest</option>
-                      <option value="bridge">Bridge</option>
-                      <option value="rental">Rental</option>
-                      <option value="construction">Construction</option>
-                    </select>
-                  </label>
-                  <label class="field-label" for="source-filter">
-                    Source
-                    <select id="source-filter" disabled>
-                      <option value="">All sources</option>
+              <section
+                id="mapping-panel"
+                class="panel mapping-panel"
+                aria-labelledby="mapping-heading"
+                hidden
+              >
+                <h2 id="mapping-heading">Map CSV columns</h2>
+                <p class="mapping-help" id="mapping-file-name"></p>
+                <p class="mapping-help">
+                  This CSV uses different column names. Match each required field
+                  to a CSV column, then apply the mapping. Unmapped extra columns
+                  are ignored.
+                </p>
+                <div class="mapping-preset-row">
+                  <label class="field-label" for="mapping-preset">
+                    Mapping preset
+                    <select id="mapping-preset">
+                      <option value="">Choose a preset</option>
+                      <option value="bundled-crm">Synthetic CRM export</option>
                     </select>
                   </label>
                   <button
-                    id="export-segment"
+                    id="save-mapping-preset"
                     class="button secondary"
                     type="button"
-                    disabled
                   >
-                    Export segment CSV
+                    Save mapping for this session
                   </button>
                 </div>
                 <p
-                  id="campaign-match-count"
-                  class="campaign-match-count"
+                  id="mapping-preset-status"
+                  class="muted-message mapping-preset-status"
                   role="status"
                   aria-live="polite"
                 ></p>
-                <p id="campaign-zero-match" class="muted-message" hidden>
-                  No eligible contacts match this campaign selection.
+                <div class="mapping-grid">
+                  <label class="field-label" for="map-email">
+                    Email (required)
+                    <select id="map-email"></select>
+                  </label>
+                  <label class="field-label" for="map-first-name">
+                    First name (required)
+                    <select id="map-first-name"></select>
+                  </label>
+                  <label class="field-label" for="map-marketing-consent">
+                    Marketing consent (required)
+                    <select id="map-marketing-consent"></select>
+                  </label>
+                  <label class="field-label" for="map-loan-interest">
+                    Loan interest (required)
+                    <select id="map-loan-interest"></select>
+                  </label>
+                  <label class="field-label" for="map-source">
+                    Source (optional)
+                    <select id="map-source"></select>
+                  </label>
+                  <label class="field-label" for="map-contact-id">
+                    Contact ID (optional)
+                    <select id="map-contact-id"></select>
+                  </label>
+                </div>
+                <p
+                  id="mapping-errors"
+                  class="error-message mapping-errors"
+                  role="alert"
+                  hidden
+                ></p>
+                <h3 class="mapping-preview-heading">Preview (first 5 records)</h3>
+                <div
+                  id="mapping-preview-wrap"
+                  class="table-wrap"
+                  role="region"
+                  aria-label="CSV preview"
+                  tabindex="0"
+                >
+                  <table>
+                    <thead>
+                      <tr id="mapping-preview-head"></tr>
+                    </thead>
+                    <tbody id="mapping-preview-body"></tbody>
+                  </table>
+                </div>
+                <div class="mapping-actions">
+                  <button
+                    id="apply-mapping"
+                    class="button primary"
+                    type="button"
+                    disabled
+                  >
+                    Apply mapping
+                  </button>
+                  <button
+                    id="cancel-mapping"
+                    class="button secondary"
+                    type="button"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </section>
+
+              <section id="initial-state" class="panel state-panel">
+                <p>
+                  Import a CSV file or load the demo dataset to review contact
+                  data.
                 </p>
+              </section>
+
+              <div id="dashboard-content" hidden>
+                <section
+                  id="section-overview"
+                  class="audience-section"
+                  data-section="overview"
+                  aria-labelledby="overview-heading"
+                >
+                  <h2 id="overview-heading" class="visually-hidden">Overview</h2>
+                  <section class="summary-cards" aria-label="Campaign summary">
+                    <article class="card">
+                      <h2 class="card-label">Total records</h2>
+                      <p class="card-value" id="metric-total">0</p>
+                    </article>
+                    <article class="card">
+                      <h2 class="card-label">Eligible records</h2>
+                      <p class="card-value" id="metric-eligible">0</p>
+                    </article>
+                    <article class="card card-flagged">
+                      <h2 class="card-label">
+                        <span>Flagged records</span>
+                        <svg
+                          class="card-icon"
+                          viewBox="0 0 20 20"
+                          aria-hidden="true"
+                          focusable="false"
+                        >
+                          <path
+                            d="M10 2.2 18.4 17H1.6L10 2.2Z"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.6"
+                          />
+                          <path
+                            d="M10 7.1v4.6M10 14.2h.01"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            stroke-linecap="round"
+                          />
+                        </svg>
+                      </h2>
+                      <p class="card-value" id="metric-flagged">0</p>
+                    </article>
+                    <article class="card card-readiness">
+                      <h2 class="card-label">Readiness (eligibility)</h2>
+                      <p class="card-value" id="metric-readiness">0%</p>
+                      <div
+                        class="bar-track card-bar"
+                        id="readiness-track"
+                        role="progressbar"
+                        aria-label="Campaign readiness"
+                        aria-valuemin="0"
+                        aria-valuemax="100"
+                        aria-valuenow="0"
+                      >
+                        <div class="bar-fill" id="readiness-fill"></div>
+                      </div>
+                    </article>
+                  </section>
+
+                  <section
+                    class="panel reconciliation-panel"
+                    aria-labelledby="reconciliation-heading"
+                  >
+                    <h2 id="reconciliation-heading">Audience reconciliation</h2>
+                    <p id="reconciliation-summary" class="muted-message"></p>
+                    <div class="reconciliation-grid">
+                      <div class="reconciliation-group">
+                        <h3>Primary dispositions (exclusive)</h3>
+                        <div class="table-wrap reconciliation-table-wrap">
+                          <table class="reconciliation-table">
+                            <thead>
+                              <tr>
+                                <th scope="col">Primary disposition</th>
+                                <th scope="col">Records</th>
+                              </tr>
+                            </thead>
+                            <tbody id="disposition-list"></tbody>
+                          </table>
+                        </div>
+                      </div>
+                      <div class="reconciliation-group">
+                        <h3>Issue counts (overlapping)</h3>
+                        <ul
+                          id="issue-count-list"
+                          class="reconciliation-list"
+                        ></ul>
+                      </div>
+                    </div>
+                    <p class="reconciliation-note">
+                      Primary disposition precedence: Suppressed, consent not
+                      confirmed, invalid or missing required contact data, excluded
+                      by duplicate review, then duplicate email; ambiguous flagged
+                      rows fall back to Needs review. Issue counts can overlap.
+                      Readiness shows eligibility under the current audience rules.
+                    </p>
+                  </section>
+                </section>
+
+                <section
+                  id="section-issues"
+                  class="audience-section panel issues-panel"
+                  data-section="issues"
+                  aria-labelledby="issues-heading"
+                  hidden
+                >
+                  <h2 id="issues-heading">Validation issues</h2>
+                  <div class="issue-toolbar">
+                    <label class="field-label" for="issue-filter">
+                      Issue
+                      <select id="issue-filter" disabled>
+                        <option value="all">All issues</option>
+                      </select>
+                    </label>
+                    <label class="field-label search-field" for="issue-search">
+                      Search flagged records
+                      <input
+                        id="issue-search"
+                        type="search"
+                        placeholder="Email, first name, or record number"
+                        autocomplete="off"
+                        disabled
+                      />
+                    </label>
+                    <button
+                      id="download-report"
+                      class="button secondary"
+                      type="button"
+                      disabled
+                    >
+                      Download validation report
+                    </button>
+                    <p
+                      id="issue-match-count"
+                      class="issue-match-count"
+                      role="status"
+                      aria-live="polite"
+                    ></p>
+                  </div>
+                  <div class="correction-panel">
+                    <div class="correction-panel-header">
+                      <h3>Corrections</h3>
+                      <div class="correction-actions">
+                        <button
+                          id="undo-correction"
+                          class="button secondary"
+                          type="button"
+                          disabled
+                        >
+                          Undo last correction
+                        </button>
+                        <button
+                          id="reset-corrections"
+                          class="button secondary"
+                          type="button"
+                          disabled
+                        >
+                          Reset corrections
+                        </button>
+                      </div>
+                    </div>
+                    <p
+                      id="correction-summary"
+                      class="muted-message"
+                      role="status"
+                      aria-live="polite"
+                    ></p>
+                    <ul
+                      id="correction-log"
+                      class="correction-log"
+                      hidden
+                    ></ul>
+                  </div>
+                  <p id="no-issues-message" class="muted-message" hidden>
+                    No validation issues found.
+                  </p>
+                  <p id="no-match-message" class="muted-message" hidden>
+                    No flagged records match your filters or search.
+                  </p>
+                  <div
+                    id="issues-table-wrap"
+                    class="table-wrap"
+                    role="region"
+                    aria-label="Validation issues table"
+                    tabindex="0"
+                  >
+                    <table>
+                      <thead>
+                        <tr>
+                          <th scope="col">Record</th>
+                          <th scope="col">Email</th>
+                          <th scope="col">Issues</th>
+                          <th scope="col">Correction</th>
+                        </tr>
+                      </thead>
+                      <tbody id="issues-body"></tbody>
+                    </table>
+                  </div>
+                  <div id="issues-pagination" class="pagination" hidden>
+                    <button
+                      id="prev-page"
+                      class="button secondary"
+                      type="button"
+                      disabled
+                    >
+                      Previous
+                    </button>
+                    <p
+                      id="page-status"
+                      class="page-status"
+                      role="status"
+                      aria-live="polite"
+                    ></p>
+                    <button
+                      id="next-page"
+                      class="button secondary"
+                      type="button"
+                      disabled
+                    >
+                      Next
+                    </button>
+                  </div>
+                </section>
+
+                <section
+                  id="section-duplicates"
+                  class="audience-section"
+                  data-section="duplicates"
+                  aria-labelledby="duplicate-review-heading"
+                  hidden
+                >
+                  <div
+                    id="duplicate-review-panel"
+                    class="panel duplicate-review-panel"
+                  >
+                    <div class="duplicate-review-header">
+                      <h2 id="duplicate-review-heading">Duplicate review</h2>
+                      <p
+                        id="duplicate-review-summary"
+                        class="muted-message"
+                      ></p>
+                    </div>
+                    <p
+                      id="duplicate-review-notice"
+                      class="muted-message"
+                      role="status"
+                      aria-live="polite"
+                      hidden
+                    ></p>
+                    <p id="duplicate-review-empty" class="muted-message" hidden>
+                      No duplicate email groups in the validated audience.
+                    </p>
+                    <div id="duplicate-groups" class="duplicate-groups"></div>
+                  </div>
+                </section>
+
+                <section
+                  id="section-segments"
+                  class="audience-section panel segments-panel"
+                  data-section="segments"
+                  aria-labelledby="segments-heading"
+                  hidden
+                >
+                  <h2 id="segments-heading">Eligible segments</h2>
+                  <ul id="segments-list" class="segments-list"></ul>
+                  <p
+                    id="export-unavailable-message"
+                    class="muted-message"
+                    hidden
+                  >
+                    Export is unavailable because there are no eligible records.
+                  </p>
+                  <div
+                    class="campaign-selection"
+                    aria-labelledby="campaign-selection-heading"
+                  >
+                    <h3 id="campaign-selection-heading">Campaign selection</h3>
+                    <div class="campaign-controls">
+                      <label class="field-label" for="loan-interest">
+                        Loan interest
+                        <select id="loan-interest" disabled>
+                          <option value="">Select an interest</option>
+                          <option value="bridge">Bridge</option>
+                          <option value="rental">Rental</option>
+                          <option value="construction">Construction</option>
+                        </select>
+                      </label>
+                      <label class="field-label" for="source-filter">
+                        Source
+                        <select id="source-filter" disabled>
+                          <option value="">All sources</option>
+                        </select>
+                      </label>
+                      <button
+                        id="export-segment"
+                        class="button secondary"
+                        type="button"
+                        disabled
+                      >
+                        Export segment CSV
+                      </button>
+                    </div>
+                    <p
+                      id="campaign-match-count"
+                      class="campaign-match-count"
+                      role="status"
+                      aria-live="polite"
+                    ></p>
+                    <p id="campaign-zero-match" class="muted-message" hidden>
+                      No eligible contacts match this campaign selection.
+                    </p>
+                  </div>
+                </section>
+
               </div>
-            </section>
+
+                <section
+                  id="section-rules"
+                  class="audience-section audience-section-stack"
+                  data-section="rules"
+                  aria-label="Rules and suppression"
+                  hidden
+                >
+                  <section
+                    id="rules-panel"
+                    class="panel rules-panel"
+                    aria-labelledby="rules-heading"
+                  >
+                    <div class="rules-header">
+                      <h2 id="rules-heading">Validation rules</h2>
+                      <label class="rules-toggle" for="require-source">
+                        <input id="require-source" type="checkbox" />
+                        Require acquisition source
+                      </label>
+                    </div>
+                    <p id="rules-explanation" class="muted-message">
+                      When enabled, blank, whitespace-only, or missing source
+                      values produce Missing acquisition source and exclude the
+                      row. Mandatory checks remain enforced.
+                    </p>
+                    <p
+                      id="rules-version"
+                      class="muted-message"
+                      role="status"
+                      aria-live="polite"
+                    >
+                      Effective ruleset: ruleset-v1
+                    </p>
+                    <ul id="rules-status-list" class="rules-list"></ul>
+                    <p id="rules-no-audience" class="muted-message">
+                      Import an audience to see rule statuses.
+                    </p>
+                  </section>
+
+                  <section
+                    id="suppression-panel"
+                    class="panel suppression-panel"
+                    aria-labelledby="suppression-heading"
+                  >
+                    <div class="suppression-header">
+                      <h2 id="suppression-heading">Suppression list</h2>
+                      <div class="suppression-actions">
+                        <button
+                          id="import-suppression"
+                          class="button secondary"
+                          type="button"
+                        >
+                          Import suppression list
+                        </button>
+                        <input
+                          id="suppression-file"
+                          class="visually-hidden"
+                          type="file"
+                          accept=".csv,text/csv"
+                          tabindex="-1"
+                          aria-label="Choose a suppression list CSV file"
+                        />
+                      </div>
+                    </div>
+                    <p
+                      id="suppression-status"
+                      class="muted-message"
+                      role="status"
+                      aria-live="polite"
+                    >
+                      No suppression list imported.
+                    </p>
+                    <p
+                      id="suppression-reasons"
+                      class="muted-message"
+                      hidden
+                    ></p>
+                    <div
+                      id="suppression-evidence"
+                      class="suppression-evidence"
+                      hidden
+                    >
+                      <h3>Suppression match evidence</h3>
+                      <p
+                        id="suppression-evidence-summary"
+                        class="muted-message"
+                      ></p>
+                      <div
+                        class="table-wrap"
+                        role="region"
+                        aria-label="Suppression match evidence"
+                        tabindex="0"
+                      >
+                        <table>
+                          <thead>
+                            <tr>
+                              <th scope="col">Source row</th>
+                              <th scope="col">Status</th>
+                              <th scope="col">Email matches</th>
+                              <th scope="col">Contact ID matches</th>
+                              <th scope="col">Affected audience rows</th>
+                            </tr>
+                          </thead>
+                          <tbody id="suppression-evidence-body"></tbody>
+                        </table>
+                      </div>
+                    </div>
+                    <div id="suppression-preview" hidden>
+                      <p
+                        id="suppression-preview-file"
+                        class="mapping-help"
+                      ></p>
+                      <div
+                        class="table-wrap"
+                        role="region"
+                        aria-label="Suppression list preview"
+                        tabindex="0"
+                      >
+                        <table>
+                          <thead>
+                            <tr id="suppression-preview-head"></tr>
+                          </thead>
+                          <tbody id="suppression-preview-body"></tbody>
+                        </table>
+                      </div>
+                      <div class="mapping-actions">
+                        <button
+                          id="apply-suppression"
+                          class="button primary"
+                          type="button"
+                        >
+                          Apply suppression list
+                        </button>
+                        <button
+                          id="cancel-suppression"
+                          class="button secondary"
+                          type="button"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                    <p
+                      id="suppression-error"
+                      class="error-message"
+                      role="alert"
+                      hidden
+                    ></p>
+                    <div id="suppression-error-actions" hidden>
+                      <button
+                        id="dismiss-suppression-error"
+                        class="button secondary"
+                        type="button"
+                      >
+                        Dismiss
+                      </button>
+                    </div>
+                  </section>
+                </section>
+
+                <section
+                  id="section-comparison"
+                  class="audience-section"
+                  data-section="comparison"
+                  aria-labelledby="comparison-heading"
+                  hidden
+                >
+                  <section
+                    id="comparison-panel"
+                    class="panel comparison-panel"
+                  >
+                    <div class="comparison-header">
+                      <h2 id="comparison-heading">Audience comparison</h2>
+                      <div class="comparison-actions">
+                        <button
+                          id="set-baseline"
+                          class="button secondary"
+                          type="button"
+                          disabled
+                        >
+                          Set comparison baseline
+                        </button>
+                        <button
+                          id="clear-baseline"
+                          class="button secondary"
+                          type="button"
+                          disabled
+                        >
+                          Clear baseline
+                        </button>
+                      </div>
+                    </div>
+                    <p
+                      id="comparison-status"
+                      class="muted-message"
+                      role="status"
+                      aria-live="polite"
+                    >
+                      No comparison baseline set.
+                    </p>
+                    <p
+                      id="comparison-baseline-info"
+                      class="muted-message comparison-info"
+                      hidden
+                    ></p>
+                    <p
+                      id="comparison-current-info"
+                      class="muted-message comparison-info"
+                      hidden
+                    ></p>
+                    <p
+                      id="comparison-policy-note"
+                      class="muted-message comparison-policy-note"
+                      hidden
+                    ></p>
+                    <div id="comparison-results" hidden>
+                      <p
+                        id="comparison-summary"
+                        class="comparison-summary"
+                        role="status"
+                        aria-live="polite"
+                      ></p>
+                      <div class="comparison-grid">
+                        <section class="comparison-group">
+                          <h3>Added</h3>
+                          <ul
+                            id="comparison-added"
+                            class="comparison-list"
+                          ></ul>
+                        </section>
+                        <section class="comparison-group">
+                          <h3>Removed</h3>
+                          <ul
+                            id="comparison-removed"
+                            class="comparison-list"
+                          ></ul>
+                        </section>
+                        <section class="comparison-group">
+                          <h3>Changed</h3>
+                          <ul
+                            id="comparison-changed"
+                            class="comparison-list"
+                          ></ul>
+                        </section>
+                        <section class="comparison-group">
+                          <h3>Unchanged</h3>
+                          <ul
+                            id="comparison-unchanged"
+                            class="comparison-list"
+                          ></ul>
+                        </section>
+                        <section class="comparison-group">
+                          <h3>Ambiguous</h3>
+                          <ul
+                            id="comparison-ambiguous"
+                            class="comparison-list"
+                          ></ul>
+                        </section>
+                      </div>
+                    </div>
+                  </section>
+                </section>
+              <footer class="footer">
+                <p>Contact data is processed in this browser.</p>
+              </footer>
+            </div>
           </div>
-        </div>
         </div>
 
         <section id="workspace-view" class="workspace-view" hidden>
@@ -673,40 +939,82 @@
                 <div class="campaign-fields">
                   <label class="field-label" for="campaign-name">
                     Name (required)
-                    <input id="campaign-name" name="name" type="text" autocomplete="off" />
+                    <input
+                      id="campaign-name"
+                      name="name"
+                      type="text"
+                      autocomplete="off"
+                    />
                   </label>
                   <label class="field-label" for="campaign-owner">
                     Owner label
-                    <input id="campaign-owner" name="ownerLabel" type="text" autocomplete="off" />
+                    <input
+                      id="campaign-owner"
+                      name="ownerLabel"
+                      type="text"
+                      autocomplete="off"
+                    />
                   </label>
                   <label class="field-label" for="campaign-loan-product">
                     Loan product
-                    <input id="campaign-loan-product" name="loanProduct" type="text" autocomplete="off" />
+                    <input
+                      id="campaign-loan-product"
+                      name="loanProduct"
+                      type="text"
+                      autocomplete="off"
+                    />
                   </label>
                   <label class="field-label" for="campaign-audience-type">
                     Audience type
-                    <input id="campaign-audience-type" name="audienceType" type="text" autocomplete="off" />
+                    <input
+                      id="campaign-audience-type"
+                      name="audienceType"
+                      type="text"
+                      autocomplete="off"
+                    />
                   </label>
                   <label class="field-label" for="campaign-planned-date">
                     Planned send date
-                    <input id="campaign-planned-date" name="plannedSendDate" type="date" />
+                    <input
+                      id="campaign-planned-date"
+                      name="plannedSendDate"
+                      type="date"
+                    />
                   </label>
                   <label class="field-label" for="campaign-tracking-id">
                     Campaign tracking ID
-                    <input id="campaign-tracking-id" name="trackingId" type="text" autocomplete="off" />
+                    <input
+                      id="campaign-tracking-id"
+                      name="trackingId"
+                      type="text"
+                      autocomplete="off"
+                    />
                   </label>
                   <label class="field-label full-width" for="campaign-objective">
                     Objective
-                    <textarea id="campaign-objective" name="objective" rows="2"></textarea>
+                    <textarea
+                      id="campaign-objective"
+                      name="objective"
+                      rows="2"
+                    ></textarea>
                   </label>
                   <label class="field-label full-width" for="campaign-notes">
                     Notes
                     <textarea id="campaign-notes" name="notes" rows="3"></textarea>
                   </label>
                 </div>
-                <p id="campaign-errors" class="error-message" role="alert" hidden></p>
+                <p
+                  id="campaign-errors"
+                  class="error-message"
+                  role="alert"
+                  hidden
+                ></p>
                 <div class="campaign-actions">
-                  <button id="save-campaign" class="button primary" type="submit">
+                  <button
+                    id="save-campaign"
+                    class="button primary"
+                    type="submit"
+                  >
                     Save campaign
                   </button>
                   <button
@@ -780,10 +1088,6 @@
             <ul id="archived-campaign-list" class="campaign-list"></ul>
           </section>
         </section>
-
-        <footer class="footer">
-          <p>Contact data is processed in this browser.</p>
-        </footer>
       </main>
     </div>
     <script type="module" src="/src/main.js"></script>

@@ -172,6 +172,12 @@ const standaloneView = document.querySelector('#standalone-view')
 const workspaceView = document.querySelector('#workspace-view')
 const showValidatorButton = document.querySelector('#show-validator')
 const showWorkspaceButton = document.querySelector('#show-workspace')
+const sectionNavButtons = Array.from(
+  document.querySelectorAll('.section-nav-button'),
+)
+const audienceSections = Array.from(
+  document.querySelectorAll('.audience-section'),
+)
 const createCampaignButton = document.querySelector('#create-campaign')
 const workspaceStatus = document.querySelector('#workspace-status')
 const campaignList = document.querySelector('#campaign-list')
@@ -272,6 +278,13 @@ const selectedPriorVersionByCampaign = new Map()
 let workspace = createWorkspace()
 let activeCampaignId = null
 let isCreatingCampaign = false
+let activeAudienceSection = 'overview'
+const DASHBOARD_SECTION_KEYS = new Set([
+  'overview',
+  'issues',
+  'duplicates',
+  'segments',
+])
 const contextStore = createContextStore()
 let activeContextKey = STANDALONE_CONTEXT_KEY
 
@@ -309,6 +322,7 @@ function clearActiveDataset() {
   renderCorrectionsPanel()
   renderDuplicateReviewPanel()
   renderRulesPanel()
+  syncAudienceFeedbackVisibility()
 }
 
 function closeMappingPanel() {
@@ -327,8 +341,8 @@ function showError(message) {
   errorEl.hidden = false
   setStatus('Import failed.')
   clearActiveDataset()
-  initialStateEl.hidden = false
   closeMappingPanel()
+  syncAudienceFeedbackVisibility()
 }
 
 function clearError() {
@@ -544,6 +558,17 @@ function createReconciliationItem(label, count) {
   return item
 }
 
+function createDispositionRow(label, count) {
+  const row = document.createElement('tr')
+  const labelCell = document.createElement('td')
+  labelCell.textContent = label
+  const countCell = document.createElement('td')
+  countCell.className = 'reconciliation-count'
+  countCell.textContent = String(count)
+  row.append(labelCell, countCell)
+  return row
+}
+
 function renderReconciliation(records) {
   const reconciliation = reconcileRecords(records)
   const accepted = reconciliation.acceptedCount
@@ -555,7 +580,10 @@ function renderReconciliation(records) {
   dispositionList.replaceChildren()
   for (const id of PRIMARY_DISPOSITION_ORDER) {
     dispositionList.append(
-      createReconciliationItem(DISPOSITION_LABELS[id], reconciliation.totals[id]),
+      createDispositionRow(
+        DISPOSITION_LABELS[id],
+        reconciliation.totals[id],
+      ),
     )
   }
 
@@ -1625,7 +1653,6 @@ function renderIssues(records, total) {
     issueFilterSelect.disabled ||
     matching.length === 0
   issueMatchCount.textContent = `${matching.length} of ${flagged.length} flagged records`
-  emptyDatasetMessage.hidden = true
   noIssuesMessage.hidden = true
   noMatchMessage.hidden = true
   issuesPagination.hidden = true
@@ -1634,7 +1661,6 @@ function renderIssues(records, total) {
   pageStatus.textContent = ''
 
   if (total === 0) {
-    emptyDatasetMessage.hidden = false
     issuesTableWrap.hidden = true
     return
   }
@@ -1825,7 +1851,6 @@ function showAnalysis(result, statusMessage, metadataInput = {}) {
   clearError()
   closeMappingPanel()
   setStatus(statusMessage)
-  initialStateEl.hidden = true
   dashboardEl.hidden = false
   metadataEl.textContent = formatImportMetadata(metadata)
   metadataEl.hidden = false
@@ -1839,6 +1864,7 @@ function showAnalysis(result, statusMessage, metadataInput = {}) {
   loanInterestSelect.disabled = false
   sourceFilterSelect.disabled = false
   renderActiveDashboard()
+  syncAudienceFeedbackVisibility()
 }
 
 function processText(text, statusMessage) {
@@ -1895,7 +1921,7 @@ async function handleFile(file) {
     renderIssues(currentAnalysis.records, currentAnalysis.metrics.total)
   } else {
     dashboardEl.hidden = true
-    initialStateEl.hidden = false
+    syncAudienceFeedbackVisibility()
   }
   setStatus(`Reading ${file.name}…`)
   try {
@@ -2065,7 +2091,7 @@ cancelMappingButton.addEventListener('click', () => {
   clearError()
   clearActiveDataset()
   setStatus('Import cancelled.')
-  initialStateEl.hidden = false
+  syncAudienceFeedbackVisibility()
 })
 
 issueFilterSelect.addEventListener('change', () => {
@@ -2154,8 +2180,40 @@ function showView(view) {
   } else {
     showWorkspaceButton.removeAttribute('aria-current')
     showValidatorButton.setAttribute('aria-current', 'page')
+    showAudienceSection(activeAudienceSection)
   }
   updateContextBanner()
+}
+
+function showAudienceSection(sectionKey) {
+  const target = audienceSections.find(
+    (section) => section.dataset.section === sectionKey,
+  )
+  if (!target) return
+  activeAudienceSection = sectionKey
+  for (const button of sectionNavButtons) {
+    if (button.dataset.section === sectionKey) {
+      button.setAttribute('aria-current', 'true')
+    } else {
+      button.removeAttribute('aria-current')
+    }
+  }
+  for (const section of audienceSections) {
+    section.hidden = section.dataset.section !== sectionKey
+  }
+  syncAudienceFeedbackVisibility()
+}
+
+function syncAudienceFeedbackVisibility() {
+  const hasAudience = Boolean(currentAnalysis)
+  const shouldShowInitial =
+    !hasAudience &&
+    !pendingMapping &&
+    DASHBOARD_SECTION_KEYS.has(activeAudienceSection)
+  initialStateEl.hidden = !shouldShowInitial
+  const shouldShowEmptyDataset =
+    hasAudience && currentAnalysis.metrics?.total === 0
+  emptyDatasetMessage.hidden = !shouldShowEmptyDataset
 }
 
 function cloneCorrectionState(corrections = {}) {
@@ -2286,7 +2344,7 @@ function restoreContextUI(state) {
   clearError()
   const hasAudience = Boolean(currentAnalysis)
   dashboardEl.hidden = !hasAudience
-  initialStateEl.hidden = hasAudience
+  syncAudienceFeedbackVisibility()
 
   issueFilterSelect.value = selectedIssueFilter
   issueSearchInput.value = searchQuery
@@ -2810,9 +2868,16 @@ requireSourceCheckbox.addEventListener('change', () => {
   recordActiveAudienceChange()
 })
 
+for (const button of sectionNavButtons) {
+  button.addEventListener('click', () => {
+    showAudienceSection(button.dataset.section)
+  })
+}
+
 renderSuppressionPanel()
 renderComparisonPanel()
 renderCorrectionsPanel()
 renderDuplicateReviewPanel()
 renderRulesPanel()
+showAudienceSection('overview')
 renderWorkspace()

@@ -1,6 +1,12 @@
 # CampaignGuard progress
 
-M1–M20 are complete and reviewed locally. Phase 2 closes with the session-only retention decision.
+M1–M20 are complete and reviewed locally. Phase 2 closes with the session-only retention decision, and the approved Charcoal Lime Constellation audience UI is implemented and verified locally.
+
+## Constellation UI refresh
+
+**Implemented and verified locally.** The [approved mockup](design/theme-concepts/03-charcoal-lime-a-constellation-sidebar-matched.png) and [design specification](DESIGN.md) define the darker Constellation canvas, the six-section audience sidebar, the shared sidebar and action bar fill, the quieter row dividers, and the lime and amber metric accents. The audience UI and shared styling now use that layout in standalone and campaign contexts while carrying forward existing validation, campaign, review-history, and export behavior. The updated synthetic-data screenshot is [design/dashboard-screenshot.png](design/dashboard-screenshot.png).
+
+## Milestone status
 
 | Milestone | Status | Evidence |
 | --- | --- | --- |
@@ -26,6 +32,7 @@ M1–M20 are complete and reviewed locally. Phase 2 closes with the session-only
 | M18 — Workspace audience isolation | Done (reviewed locally) | 113 tests, build, context isolation, and independent browser verification of both review fixes passed. |
 | M19 — Review snapshots and diffs | Done (reviewed locally) | 123 tests, build, and independent browser verification of policy-evidence pairing after cancelled or rejected replacements passed. |
 | M20 — Retention decision | Done (reviewed locally) | [RETENTION.md](RETENTION.md), README, 123 tests, production build, source inspection, and recorded browser evidence reviewed. |
+| Constellation UI refresh | Done (local verification, awaiting review) | Charcoal Lime Constellation layout, six-section sidebar, responsive/accessibility checks, 123 tests, build, browser workflow checks, and updated screenshot completed. |
 
 ## M1 — Scaffold (Done)
 
@@ -687,6 +694,54 @@ All milestones M1–M5 are Done. No open blockers.
 ### Decisions
 
 - Recommended default for the portfolio release is session-only page memory with user-managed CSV downloads. Workspace file export/import and browser storage are deferred and require the retention safeguards listed in `RETENTION.md` before implementation.
+
+## Constellation UI refresh (Done, local verification)
+
+### Changes
+
+- Rebuilt the audience markup in `index.html` with the global masthead, a full-width shared-shell campaign action bar, and a left audience sidebar containing **Overview**, **Validation issues**, **Duplicate review**, **Rules & suppression**, **Segments**, and **Comparison** in that order. **Overview** is selected by default.
+- Campaign action bar keeps **Return to campaign details** and the campaign name on the left in campaign audiences, omits campaign context in standalone mode, and keeps **Load demo**, **Import CSV**, **Download template**, and **Export eligible CSV** in order.
+- Moved heading/status/metadata and a decorative aria-hidden constellation to the top of the content column. **Overview** holds the four metric cards and live Audience reconciliation; the primary disposition table now uses **Primary disposition** / **Records** columns with distinct table heading cells and alternating dark rows while keeping the reconciliation summary, overlapping issue counts, and disposition guidance.
+- Placed existing validation issues, duplicate review, rules and suppression, segments, comparison, corrections, filters/search/pagination, mapping feedback, initial/error states, and related controls into their assigned sections without changing workflow logic or IDs. Section changes only switch presentation state and preserve audience/filter/search/page/workflow state.
+- Applied the approved Charcoal Lime Constellation tokens and layout in `src/style.css`: near-black canvas, `#0F1D24` sidebar/action-bar fill, five inset 1px nav dividers, dark olive selected row with lime leading marker, amber Flagged card with icon, lime Readiness card/bar, crisp panels, table heading/row contrast, visible keyboard focus, and responsive stacked navigation/cards.
+- Added section navigation wiring in `src/main.js` to update `aria-current`, hide inactive sections, and render primary reconciliation rows in table body markup. Preserved standalone/campaign context isolation, campaign return paths, review history, and all exports.
+- Moved **Rules & suppression** and **Comparison** outside the `#dashboard-content` audience-results wrapper so both remain reachable before the first import and after a failed replacement import. Shared initial-state visibility now follows the active section, keeping rules/suppression configuration available and letting a saved baseline remain visible and clearable when live analysis is absent; **Set baseline** stays disabled and comparison results stay hidden until current data is available.
+- Moved `#empty-dataset-message` out of **Validation issues** into the shared import-feedback area below the heading/import error, so a valid header-only CSV shows `The CSV contains no contact records.` from **Overview** once while preserving zero counts, `0%` readiness, and disabled exports.
+- Updated README design description and features, and replaced `design/dashboard-screenshot.png` with a screenshot of the implemented synthetic-data overview.
+
+### Checks run
+
+- `npm test` — passed: 22 files, 123 tests.
+- `npm run build` — passed; produced `dist/index.html` and hashed CSS/JS assets.
+- Browser (Orca built-in browser at `http://localhost:5184/`):
+  - Loaded `examples/campaignguard-synthetic-1000.csv`: showed `1000` total, `800` eligible, `200` flagged, and `80%` readiness. Clicked **Export eligible CSV**; downloaded `campaignguard-eligible (19).csv` header `email,first_name,marketing_consent,loan_interest` with **800 data rows**.
+  - Verified default section order and selected state: `Overview | Validation issues | Duplicate review | Rules & suppression | Segments | Comparison`; initial selected section `Overview` with `aria-current="true"`.
+  - Standalone section checks: all six sections showed only their own panel; **Validation issues** filtered to `Duplicate email` showed `50 of 200 flagged records`, pagination `Page 1 of 2 · Showing 1–25 of 50 matches.` then `Page 2 of 2 · Showing 26–50 of 50 matches.`, and filter/page remained after switching sections. **Segments** Bridge selection showed `360 matching eligible contacts`.
+  - Mapping feedback remained reachable while **Segments** was active: alternate-header upload opened the mapping panel with Apply/Cancel visible and status `Mapping required for campaignguard-alternate-headers.csv.`; Cancel showed `Import cancelled.`
+  - Error/recovery/empty states: malformed row showed `Import failed: Record 1: expected 4 fields but found 3. Fix the CSV and try again.` with export disabled and initial state visible; header-only CSV showed `0` total, `0%` readiness, `The CSV contains no contact records.`, and export disabled; zero-eligible CSV showed `1` total / `0` eligible with export and segment export disabled and `Export is unavailable because there are no eligible records.`; re-importing the 1,000-record sample recovered `1000/800/200/80%` with export enabled.
+  - Campaign audience mode: created `UI Campaign`, loaded demo, confirmed action bar shows **Return to campaign details** then `Campaign context: UI Campaign`; visited all six sections; applied/undid record 8 first-name correction (`1 correction applied`, counts stayed 4 eligible), excluded/undid duplicate group (`1 duplicate group · 1 reviewed` → `0 reviewed`), toggled `Require acquisition source` (`ruleset-v2` then back to `ruleset-v1`), applied suppression fixture (`3 matched unique addresses · 1 unmatched address · 4 suppressed rows`, eligible `3`), verified segment order `Bridge | Rental | Construction | Unsegmented` and campaign selection count, set/cleared comparison baseline, and returned via **Return to campaign details** to the workspace with accepted import summary (`3 eligible`, `30% readiness`).
+  - Standalone sample state remained `1000/800` after campaign navigation, confirming context isolation.
+  - Narrow 390x844 viewport: page had no horizontal overflow (`scrollWidth` 390 = `clientWidth` 390); sidebar and content both 390px wide with all six nav rows visible above the active panel; issues table overflow stayed inside its table region; keyboard Tab focus showed a visible solid 2px light outline and `aria-current="true"` on the active nav row.
+  - Saved updated synthetic-data screenshot to `design/dashboard-screenshot.png` and visually checked both standalone and campaign action-bar/sidebar layouts.
+  - Regression-fix browser checks (Orca built-in browser at `http://localhost:5185/`):
+    - Standalone before first import: opened **Rules & suppression**; initial placeholder hidden, rules and suppression panels visible, `Require acquisition source` enabled and toggled to `ruleset-v2`, and imported/applied the synthetic suppression fixture (`Suppression list v1 · campaignguard-suppression.csv · 4 unique addresses`).
+    - Fresh campaign `Regression Campaign` before first import (**Manage audience**): opened **Rules & suppression**; initial placeholder hidden, both panels visible, checkbox enabled, `No suppression list imported.` shown, and toggling the rule changed the effective ruleset to `ruleset-v2`.
+    - Reloaded, loaded demo, and captured a comparison baseline. Imported a malformed replacement (`Record 1: expected 4 fields but found 3`): active **Comparison** remained visible, initial placeholder stayed hidden, **Set comparison baseline** became disabled, **Clear baseline** remained enabled, baseline `import-1 · demo dataset · schema 1.0 · 10 records · no suppression list · ruleset-v1` stayed visible, and comparison results stayed hidden (`Baseline captured. Import an audience to compare.`). Clicking **Clear baseline** returned `No comparison baseline set.` with both baseline buttons disabled and baseline info hidden.
+    - From **Overview**, imported a valid header-only CSV: shared message `The CSV contains no contact records.` was visible, present once (not inside **Validation issues**), initial placeholder hidden, metrics `0 / 0 / 0` and `0%`, export disabled. Importing the 1,000-record sample recovered `1000 / 800 / 200 / 80%` with the message hidden and export enabled.
+    - Section-switch preservation: set **Validation issues** filter `Duplicate email`, search `example.test`, advanced to `Page 2 of 2 · Showing 26–50 of 50 matches.`, visited **Comparison** and **Rules & suppression**, and returned to **Validation issues** with filter, search, match count (`50 of 200 flagged records`), and page 2 unchanged.
+- Changes remain local on `feature/m10-csv-mapping`; no push, merge, deployment, or release actions performed.
+
+### Stale empty-CSV feedback regression (resolved)
+
+- Removed empty-dataset message toggling from `renderIssues()` and centralized both shared feedback decisions in `syncAudienceFeedbackVisibility()` in `src/main.js`. The empty-CSV message now shows only when the active context's `currentAnalysis` exists and has `metrics.total === 0`; the helper runs when analysis is accepted, cleared, restored on context switch, mapping opens/cancels, or the active section changes.
+- Browser regression checks (Orca built-in browser at `http://localhost:5186/`):
+  - Imported a valid header-only CSV in standalone **Overview**: message `The CSV contains no contact records.` appeared once, `0%` readiness, `0` total, and eligible export disabled.
+  - Imported a malformed replacement: message hidden, error `Record 1: expected 4 fields but found 3. Fix the CSV and try again.` shown, initial placeholder visible, export disabled.
+  - Re-imported header-only CSV, then opened a mapping preview for `examples/campaignguard-alternate-headers.csv`: message hidden while mapping was open; after **Cancel** (`Import cancelled.`) message stayed hidden with initial placeholder visible and export disabled.
+  - Re-imported header-only CSV, then switched to new `No Audience Campaign` **Manage audience**: message hidden, initial placeholder visible, and **Rules & suppression** remained accessible with the message hidden. Returned to standalone validator: message reappeared with `0` total, `0%` readiness, export disabled.
+  - Imported `examples/campaignguard-synthetic-1000.csv`: message stayed hidden and metrics recovered to `1000` total / `800` eligible / `200` flagged / `80%` with export enabled.
+- `npm test` — passed: 22 files, 123 tests.
+- `npm run build` — passed; produced `dist/index.html` and hashed CSS/JS assets. Default config loader worked; no fallback needed.
 
 ## Next action
 
