@@ -53,10 +53,23 @@ import {
   getActiveCampaigns,
   getArchivedCampaigns,
   getCampaign,
+  loadSampleCampaign,
+  resetSampleCampaign,
   restoreCampaign,
+  SAMPLE_CAMPAIGN_ID,
   updateCampaign,
   WORKSPACE_FIELDS,
 } from './workspace.js'
+import {
+  analyzeSampleAudience,
+  captureSampleIdentityCounters,
+  createSampleCampaignInput,
+  createSampleContentDraft,
+  createSampleHistorySeeds,
+  createSampleIdentityCounters,
+  SAMPLE_BLOCKER_FIX,
+  SAMPLE_BLOCKER_TOKEN,
+} from './sample-campaign.js'
 import {
   STANDALONE_CONTEXT_KEY,
   createAudienceContextState,
@@ -199,6 +212,10 @@ const audienceSections = Array.from(
   document.querySelectorAll('.audience-section'),
 )
 const createCampaignButton = document.querySelector('#create-campaign')
+const loadSampleCampaignButton = document.querySelector(
+  '#load-sample-campaign',
+)
+const resetDemoButton = document.querySelector('#reset-demo')
 const workspaceStatus = document.querySelector('#workspace-status')
 const campaignList = document.querySelector('#campaign-list')
 const campaignListEmpty = document.querySelector('#campaign-list-empty')
@@ -360,6 +377,7 @@ let contentPreflight = null
 let requireSuppressionList = false
 let approvalHistory = createApprovalHistory()
 let approvalReviewerLabel = ''
+let sampleIdentityCounters = createSampleIdentityCounters()
 const selectedPriorVersionByCampaign = new Map()
 let workspace = createWorkspace()
 let activeCampaignId = null
@@ -1084,7 +1102,11 @@ function formatSuppressionSnapshot(snapshot) {
 
 function formatImportReference(metadata) {
   const origin =
-    metadata.source === 'demo' ? 'demo dataset' : metadata.fileName ?? 'file'
+    metadata.source === 'demo'
+      ? 'demo dataset'
+      : metadata.source === 'sample'
+        ? 'sample dataset'
+        : metadata.fileName ?? 'file'
   return `${metadata.importId} · ${origin} · schema ${metadata.schemaVersion}`
 }
 
@@ -1924,6 +1946,8 @@ function formatImportMetadata(metadata) {
   const parts = [metadata.importId, `schema ${metadata.schemaVersion}`]
   if (metadata.source === 'demo') {
     parts.push('demo dataset')
+  } else if (metadata.source === 'sample') {
+    parts.push('sample dataset')
   } else if (metadata.fileName) {
     parts.push(metadata.fileName)
   }
@@ -2375,9 +2399,9 @@ function deriveStatusMessage() {
     return 'No dataset loaded.'
   }
   const metadata = currentBaseAnalysis.importMetadata
-  return metadata.source === 'demo'
-    ? 'Demo dataset loaded.'
-    : `Imported ${metadata.fileName}.`
+  if (metadata.source === 'demo') return 'Demo dataset loaded.'
+  if (metadata.source === 'sample') return 'Sample audience loaded.'
+  return `Imported ${metadata.fileName}.`
 }
 
 function capturePersistentContextState() {
@@ -3344,6 +3368,122 @@ function refreshPreflightUI() {
   }
 }
 
+function createSampleContextState(campaign, counters = sampleIdentityCounters) {
+  const analysis = analyzeSampleAudience()
+  const state = createAudienceContextState()
+  if (!analysis.ok) return state
+  const metadata = createImportMetadata({
+    source: 'sample',
+    fileName: null,
+    headers: analysis.headers,
+    recordCount: analysis.metrics.total,
+  })
+  const baseAnalysis = { ...analysis, importMetadata: metadata }
+  state.currentBaseAnalysis = baseAnalysis
+  state.currentAnalysis = baseAnalysis
+  state.statusMessage = 'Sample audience loaded.'
+  state.contentDraft = createSampleContentDraft()
+  state.requireSuppressionList = false
+  state.lastAcceptedAudience = createAcceptedAudienceEvidence({
+    importMetadata: metadata,
+    revision: 0,
+    metrics: analysis.metrics,
+    suppression: { state: 'none', version: null },
+    rulesetVersion: getRulesetVersion({ requireSource: false }),
+  })
+  const historySeeds = createSampleHistorySeeds(counters)
+  const snapshotResult = appendReviewSnapshot(
+    historySeeds.reviewHistory,
+    buildSnapshotInput(campaign, state),
+  )
+  state.reviewHistory = snapshotResult.history
+  const draft = cloneContentDraft(state.contentDraft)
+  const preflight = evaluateContentPreflight({
+    content: {
+      subject: draft.subject,
+      previewText: draft.previewText,
+      body: draft.body,
+    },
+    policy: {
+      allowedHosts: draft.allowedHostsInput,
+      requiredUtmTags: draft.requiredUtmTagsInput,
+    },
+    campaignTrackingId: campaign.trackingId,
+  })
+  state.contentPreflight = {
+    ...preflight,
+    reviewVersionId: snapshotResult.snapshot?.versionId ?? null,
+  }
+  state.approvalHistory = historySeeds.approvalHistory
+  state.approvalReviewerLabel = ''
+  return state
+}
+
+function handleLoadSampleCampaign() {
+  const result = loadSampleCampaign(workspace, createSampleCampaignInput())
+  if (!result.ok) {
+    workspaceStatus.textContent = result.errors[0].message
+    return
+  }
+  workspace = result.workspace
+  let sampleState = getContext(contextStore, SAMPLE_CAMPAIGN_ID)
+  if (result.created || !sampleState) {
+    sampleState = createSampleContextState(
+      result.campaign,
+      sampleIdentityCounters,
+    )
+    sampleIdentityCounters = captureSampleIdentityCounters(
+      sampleIdentityCounters,
+      sampleState,
+    )
+    setContext(contextStore, SAMPLE_CAMPAIGN_ID, sampleState)
+    selectedPriorVersionByCampaign.delete(SAMPLE_CAMPAIGN_ID)
+  } else {
+    sampleIdentityCounters = captureSampleIdentityCounters(
+      sampleIdentityCounters,
+      sampleState,
+    )
+  }
+  activeCampaignId = SAMPLE_CAMPAIGN_ID
+  isCreatingCampaign = false
+  fillCampaignForm(result.campaign)
+  showView('workspace')
+  renderWorkspace()
+  if (result.created) {
+    workspaceStatus.textContent = `Loaded sample campaign ${SAMPLE_CAMPAIGN_ID}. Open Campaign preflight and fix the intentional blocker: replace ${SAMPLE_BLOCKER_TOKEN} with ${SAMPLE_BLOCKER_FIX}, then rerun checks.`
+  } else if (result.restoredFromArchive) {
+    workspaceStatus.textContent = `Restored and reopened sample campaign ${SAMPLE_CAMPAIGN_ID} without creating a duplicate.`
+  } else {
+    workspaceStatus.textContent = `Reopened existing sample campaign ${SAMPLE_CAMPAIGN_ID} without creating a duplicate.`
+  }
+}
+
+function handleResetDemo() {
+  if (activeContextKey === SAMPLE_CAMPAIGN_ID) {
+    switchContext(STANDALONE_CONTEXT_KEY)
+  }
+  const sampleState = getContext(contextStore, SAMPLE_CAMPAIGN_ID)
+  if (sampleState) {
+    sampleIdentityCounters = captureSampleIdentityCounters(
+      sampleIdentityCounters,
+      sampleState,
+    )
+  }
+  const result = resetSampleCampaign(workspace)
+  workspace = result.workspace
+  contextStore.contexts.delete(SAMPLE_CAMPAIGN_ID)
+  selectedPriorVersionByCampaign.delete(SAMPLE_CAMPAIGN_ID)
+  if (activeCampaignId === SAMPLE_CAMPAIGN_ID) {
+    activeCampaignId = null
+    isCreatingCampaign = false
+    clearCampaignForm()
+  }
+  renderWorkspace()
+  workspaceStatus.textContent = result.removed
+    ? `Reset demo state for ${SAMPLE_CAMPAIGN_ID}. Other campaigns and the standalone validator were not changed.`
+    : 'No sample campaign was loaded. Other campaigns and the standalone validator were not changed.'
+}
+
 function duplicateCampaignById(id) {
   const result = duplicateCampaign(workspace, id)
   if (!result.ok) {
@@ -3432,6 +3572,9 @@ returnToCampaignButton.addEventListener('click', () => {
   renderWorkspace()
   workspaceStatus.textContent = `Returned to ${campaign.id}.`
 })
+
+loadSampleCampaignButton.addEventListener('click', handleLoadSampleCampaign)
+resetDemoButton.addEventListener('click', handleResetDemo)
 
 createCampaignButton.addEventListener('click', () => {
   isCreatingCampaign = true
