@@ -32,6 +32,7 @@ export function createAudienceContextState() {
     campaignSource: ALL_SOURCES,
     contentDraft: createContentDraft(),
     contentPreflight: null,
+    htmlPreview: '',
     approvalHistory: createApprovalHistory(),
     approvalReviewerLabel: '',
   }
