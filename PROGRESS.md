@@ -1,6 +1,6 @@
 # CampaignGuard progress
 
-M1–M20 are complete and reviewed locally. Phase 2 closes with the session-only retention decision, and the approved Charcoal Lime Constellation audience UI is implemented and verified locally.
+M1–M26 are implemented and verified locally. Phase 2 closes with the session-only retention decision, and the approved Charcoal Lime Constellation audience UI is implemented and verified locally. Phase 3 release verification is recorded below with remaining roadmap gaps before Phase 4.
 
 ## Constellation UI refresh
 
@@ -33,6 +33,13 @@ M1–M20 are complete and reviewed locally. Phase 2 closes with the session-only
 | M19 — Review snapshots and diffs | Done (reviewed locally) | 123 tests, build, and independent browser verification of policy-evidence pairing after cancelled or rejected replacements passed. |
 | M20 — Retention decision | Done (reviewed locally) | [RETENTION.md](RETENTION.md), README, 123 tests, production build, source inspection, and recorded browser evidence reviewed. |
 | Constellation UI refresh | Done (local verification, awaiting review) | Charcoal Lime Constellation layout, six-section sidebar, responsive/accessibility checks, 123 tests, build, browser workflow checks, and updated screenshot completed. |
+| M21 — Plain-text content preflight | Done | Subject, merge fallback, link syntax/host, and UTM checks with findings/fixes, Not checked states, stale reruns, 18 content-preflight tests, build, and browser checks recorded. |
+| M22 — Audience and suppression preflight gates | Done | 15 gate tests, build, and browser evidence for eligibility, suppression conflicts, requirement policy, pending replacements, and historical evidence. |
+| M23 — Version-specific campaign approvals | Done | 10 approval/ruleset tests, build, and browser evidence for reviewer labels, blocked approvals, version binding, stale invalidation, and retained history. |
+| M24 — Privacy-aware review export | Done | 5 review-export tests, build, and browser download/inspection checks confirming allowlisted fields, unverified/simulated labels, and version binding. |
+| M25 — Guided sample campaign and demo reset | Done | 6 sample-campaign tests, build, and browser checks for guided blocker/fix/approval/export, duplicate-free reloading, scoped reset, and unique counters. |
+| M26 — Safe HTML email preview | Done | 15 html-preview tests, build, and browser inertness, network, isolation, and reload checks recorded. |
+| Phase 3 release verification | Done with gaps recorded | Full sample walkthrough, standalone validator, inert preview, and reload verified on `chore/phase-3-release-verification`; 193 tests, build, and browser evidence recorded below. |
 
 ## M1 — Scaffold (Done)
 
@@ -1042,9 +1049,46 @@ All milestones M1–M5 are Done. No open blockers.
 - Very large/nested malformed input beyond the unit-tested size/depth/node cap cases was not fuzzed in the browser.
 - The untracked `.agents/`/`skills-lock.json` files remain outside git and were not included in changes.
 
+## Phase 3 release verification (`chore/phase-3-release-verification`)
+
+Branch created from `origin/main` at M26 merge `1e2e4dd`. This verification did not start Phase 4.
+
+### Results
+
+- `npm test` — passed: 28 files, 193 tests.
+- `npm run build` — passed; 37 modules, hashed CSS/JS assets.
+- Browser (Orca built-in browser at `http://localhost:5200/`, Vite dev server):
+  - Standalone validator: imported `examples/campaignguard-synthetic-1000.csv` and confirmed 1000 total / 800 eligible / 200 flagged / 80% readiness with eligible export enabled; **Duplicate email** filter showed `50 of 200 flagged records` across two pages (page 1 of 2 then page 2 of 2, 25 rows each); search `THEO.YOUNG.0813` showed 2 matches. State remained 1000/800/200/80% with export enabled after switching to the campaign workspace and back.
+  - Guided sample walkthrough: **Load sample campaign** showed `campaign-sample`, reconciled audience `5 accepted / 5 eligible / 0 excluded / 100%`, version `campaign-sample-v1`, passed applicable gates with 2 Not applicable, and one blocking `merge-fallback` finding on the subject (`{{first_name}}`). Approval was disabled with reviewer-label and failed-check reasons.
+  - Fixed the subject to `Bridge options for {{first_name|Friend}}`: created `campaign-sample-v2`, showed the v1→v2 stale preflight notice, and kept approval blocked. **Rerun preflight checks** passed all 6 content checks with no findings and passed applicable gates. Approved v2 as `Sample Reviewer`; approval history showed the simulated unverified record and the **Download review summary** action.
+  - Downloaded `campaignguard-review-summary-campaign-sample-campaign-sample-v2-campaign-sample-approval-1.json`: inspected allowlisted JSON with `campaignguard-review-summary` schema `1.0`, campaign/version/approval IDs, `simulated: true`, `reviewerLabelStatus: "unverified"`, `5 accepted / 5 eligible / 0 excluded / 100% readiness`, `ruleset-v1`, `suppression { state: "none", version: null }`, and 9 check outcomes (`id`/`scope`/`status` only).
+  - Changed the destination URL from `/bridge?...` to `/visit?...&utm_campaign=SAMPLE-BRIDGE`: created `campaign-sample-v3`, showed current version not approved with stale preflight v2→v3 reasons, retained the v2 approval and its download action, and gave v3 no approval or download action.
+  - Inert HTML preview: pasted `<h1>Hi {{first_name}}</h1>`, `script`, `img onerror`, `form`/`input`, `javascript:` and https links. Rendered `Hi Alex` with `badgood [link: https://apply.example.test/ok]`; status reported 4 unsafe/unsupported elements removed and 2 neutralized links; DOM had 0 unsafe nodes/attributes, `window.__xss` remained null, and network capture showed no external request (only a `data:image/svg+xml` icon).
+  - Reload cleared app-managed state: active campaigns empty, standalone total 0 with export disabled, review history placeholder shown, `localStorage`/`sessionStorage` lengths `0/0`.
+
+### Gaps recorded before Phase 4
+
+- **Warning policy and rationale:** all current content and gate findings are blocking. There is no configurable warn-vs-block policy, warning eligibility policy, required warning-acceptance rationale in approval records, or warning disposition in review-summary exports (roadmap 6.1/6.2).
+- **Missing Phase 3 checks:** required preview/footer content, unsubscribe/footer, product/copy mismatch human review, and test-artifact checks are not implemented; synthetic preview profiles are limited to the single fixed `Alex` recipient rather than complete/missing-first-name/long-name/edge-case profiles.
+- **Rerun diffing:** rerunning preflight replaces findings and marks stale results, but does not distinguish resolved, new, and unchanged findings across reruns.
+- **Review summary contents:** the allowlisted JSON export contains counts, version/approval IDs, and check IDs/statuses, but no finding details, warning dispositions, or limitations field; privacy allowlisting intentionally excludes free-text finding evidence today.
+- **Timeline:** review versions and approval history are shown separately; there is no unified import → findings → corrections → rerun → review → approval timeline UI (results import is Phase 4).
+
+### Fixes and documentation updates on this branch
+
+- Replaced stale approval-panel copy that called review export and demo reset "later milestones"; the panel now states approvals are simulated, session-only, and not tamper-resistant.
+- Updated README preflight, version approval, and limitations wording to state the current blocking-only findings, missing checks/profiles, no rerun finding diffing, and allowlisted export limits.
+- Recorded the verification results, remaining Phase 3 gaps, M21–M26 milestone rows, and this branch's PR handoff in PROGRESS.md.
+
+### Unverified checks
+
+- The browser walkthrough used the Vite dev server rather than a `dist/` preview; the production build passed.
+- Keyboard tab traversal of the phase 3 controls was not separately walked beyond native controls and recorded prior milestone checks.
+- Phase 3 roadmap gaps above are reported, not implemented on this verification branch.
+
 ## Next action
 
-M26 passed local re-review on `feature/m26-html-preview`. DeepSeek should commit and push the milestone changes and open a ready-for-review PR targeting `main` in `niicholai/CampaignGuard`. Report the PR URL and verify that **CampaignGuard tests and build** and **SonarCloud Code Analysis** pass on the latest commit and the repository workflow squash-merges the PR.
+Commit and push the Phase 3 release-verification documentation and copy fixes on `chore/phase-3-release-verification` and open a ready-for-review PR targeting `main` in `niicholai/CampaignGuard`; report the PR URL and verify **CampaignGuard tests and build** and **SonarCloud Code Analysis** pass on the latest commit before asking the project owner to resolve or defer the recorded Phase 3 gaps prior to Phase 4.
 
 ## Update after each milestone
 
@@ -1055,7 +1099,7 @@ M26 passed local re-review on `feature/m26-html-preview`. DeepSeek should commit
 
 ## Open blockers
 
-None recorded.
+- Phase 4 should not start until the project owner resolves or explicitly defers the Phase 3 roadmap gaps recorded in the Phase 3 release verification section above (warning policy/rationale, missing checks and preview profiles, rerun finding diffing, review-summary findings/limitations, and unified timeline).
 
 ## Resolved follow-up history
 
