@@ -216,6 +216,124 @@ button {
   border-top: 1px solid var(--color-nav-divider);
 }
 
+.html-preview-section {
+  margin-top: 1rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--color-nav-divider);
+}
+
+.html-preview-section textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 5rem;
+  margin-top: 0.25rem;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius);
+  background: var(--color-panel);
+  color: var(--color-text);
+  font: inherit;
+  resize: vertical;
+}
+
+.html-preview-output {
+  margin-top: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-row);
+  color: var(--color-text);
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+.html-preview-output:empty::before {
+  content: 'No preview';
+  color: var(--color-text-muted);
+}
+
+.html-preview-output p,
+.html-preview-output h1,
+.html-preview-output h2,
+.html-preview-output h3,
+.html-preview-output h4,
+.html-preview-output ul,
+.html-preview-output ol,
+.html-preview-output blockquote,
+.html-preview-output pre,
+.html-preview-output table {
+  margin: 0 0 0.55rem;
+}
+
+.html-preview-output h1 {
+  font-size: 1.4rem;
+}
+
+.html-preview-output h2 {
+  font-size: 1.25rem;
+}
+
+.html-preview-output h3 {
+  font-size: 1.1rem;
+}
+
+.html-preview-output h4 {
+  font-size: 1rem;
+}
+
+.html-preview-output ul,
+.html-preview-output ol {
+  padding-left: 1.4rem;
+}
+
+.html-preview-output blockquote {
+  padding-left: 0.65rem;
+  border-left: 3px solid var(--color-border-strong);
+  color: var(--color-text-muted);
+}
+
+.html-preview-output table {
+  border-collapse: collapse;
+  max-width: 100%;
+}
+
+.html-preview-output th,
+.html-preview-output td {
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.html-preview-output th {
+  background: var(--color-table-heading);
+}
+
+.html-preview-output pre,
+.html-preview-output code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.html-preview-output pre {
+  white-space: pre-wrap;
+}
+
+.html-preview-output hr {
+  border: 0;
+  border-top: 1px solid var(--color-border-strong);
+  margin: 0.75rem 0;
+}
+
+.html-preview-link {
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+}
+
+.html-preview-link-destination {
+  color: var(--color-text-muted);
+  font-size: 0.85em;
+}
+
 .workspace-approval-panel {
   padding: 1rem 1.1rem 1.15rem;
   min-width: 0;

@@ -95,6 +95,11 @@ import {
   evaluateContentPreflight,
   isPreflightResultStale,
 } from './content-preflight.js'
+import {
+  SYNTHETIC_PREVIEW_RECIPIENT,
+  previewHtmlDocument,
+  renderHtmlPreview,
+} from './html-preview.js'
 import { evaluatePreflightGates } from './preflight-gates.js'
 import {
   SIMULATED_APPROVAL_LABEL,
@@ -281,6 +286,10 @@ const contentPreflightNoFindings = document.querySelector(
 const contentPreflightFindings = document.querySelector(
   '#content-preflight-findings',
 )
+const htmlPreviewSection = document.querySelector('#html-preview-section')
+const htmlPreviewInput = document.querySelector('#html-preview-input')
+const htmlPreviewStatus = document.querySelector('#html-preview-status')
+const htmlPreviewOutput = document.querySelector('#html-preview-output')
 const requireSuppressionListCheckbox = document.querySelector(
   '#preflight-require-suppression',
 )
@@ -374,6 +383,7 @@ let reviewHistory = createReviewHistory()
 let lastAcceptedAudience = null
 let contentDraft = createContentDraft()
 let contentPreflight = null
+let htmlPreview = ''
 let requireSuppressionList = false
 let approvalHistory = createApprovalHistory()
 let approvalReviewerLabel = ''
@@ -2429,6 +2439,7 @@ function capturePersistentContextState() {
     campaignSource: sourceFilterSelect.value,
     contentDraft: cloneContentDraft(contentDraft),
     contentPreflight,
+    htmlPreview,
     requireSuppressionList,
     approvalHistory: cloneApprovalHistory(approvalHistory),
     approvalReviewerLabel,
@@ -2474,6 +2485,7 @@ function applyPersistentContextState(state) {
   currentPage = value.currentPage
   contentDraft = cloneContentDraft(value.contentDraft)
   contentPreflight = value.contentPreflight ?? null
+  htmlPreview = String(value.htmlPreview ?? '')
   requireSuppressionList = Boolean(value.requireSuppressionList)
   approvalHistory = cloneApprovalHistory(value.approvalHistory)
   approvalReviewerLabel = String(value.approvalReviewerLabel ?? '')
@@ -2827,6 +2839,7 @@ function renderWorkspace() {
     campaignContextState,
   )
   renderContentPreflight()
+  renderHtmlPreviewPanel()
   renderApprovalPanel()
   manageCampaignAudienceButton.disabled = isCreatingCampaign || !activeCampaign
 
@@ -2868,6 +2881,9 @@ function saveCampaignContentState(campaignId, updates) {
     if ('contentPreflight' in updates) {
       contentPreflight = updates.contentPreflight
     }
+    if ('htmlPreview' in updates) {
+      htmlPreview = String(updates.htmlPreview ?? '')
+    }
     if ('requireSuppressionList' in updates) {
       requireSuppressionList = Boolean(updates.requireSuppressionList)
     }
@@ -2887,6 +2903,57 @@ function updateCampaignContentDraft(campaignId, field, value) {
     [field]: value,
   }
   saveCampaignContentState(campaignId, { contentDraft: nextDraft })
+}
+
+function updateCampaignHtmlPreview(campaignId, value) {
+  saveCampaignContentState(campaignId, {
+    htmlPreview: String(value ?? ''),
+  })
+}
+
+function renderHtmlPreviewPanel({ syncInput = true } = {}) {
+  const campaign = activeCampaignId
+    ? getCampaign(workspace, activeCampaignId)
+    : null
+  const available = Boolean(
+    campaign && !campaign.archived && !isCreatingCampaign,
+  )
+  htmlPreviewSection.hidden = !available
+  if (!available) {
+    htmlPreviewInput.value = ''
+    htmlPreviewStatus.textContent = ''
+    renderHtmlPreview(htmlPreviewOutput, { ok: true, empty: true, nodes: [] })
+    return
+  }
+
+  const state = getContextStateForCampaign(campaign.id)
+  const source = String(state.htmlPreview ?? '')
+  if (syncInput) htmlPreviewInput.value = source
+  const result = previewHtmlDocument(source)
+  renderHtmlPreview(htmlPreviewOutput, result)
+  if (!result.ok) {
+    htmlPreviewStatus.textContent = result.error
+    return
+  }
+  if (result.empty) {
+    htmlPreviewStatus.textContent =
+      'No pasted HTML for this campaign. Paste HTML above to render an inert preview with a synthetic recipient; the plain-text draft is unchanged.'
+    return
+  }
+  const parts = [
+    `Inert preview rendered for synthetic recipient ${SYNTHETIC_PREVIEW_RECIPIENT.firstName}. The plain-text draft remains the source for preflight, review versions, approvals, and review-summary exports.`,
+  ]
+  if (result.stats.removedElements > 0) {
+    parts.push(
+      `${result.stats.removedElements} unsafe or unsupported ${result.stats.removedElements === 1 ? 'element was' : 'elements were'} removed.`,
+    )
+  }
+  if (result.stats.neutralizedLinks > 0) {
+    parts.push(
+      `${result.stats.neutralizedLinks} ${result.stats.neutralizedLinks === 1 ? 'link is' : 'links are'} shown as non-navigating text.`,
+    )
+  }
+  htmlPreviewStatus.textContent = parts.join(' ')
 }
 
 function runContentPreflight() {
@@ -3709,6 +3776,14 @@ approvalReviewerLabelInput.addEventListener('input', () => {
     approvalReviewerLabel: approvalReviewerLabelInput.value,
   })
   renderApprovalPanel({ syncInputs: false })
+})
+
+htmlPreviewInput.addEventListener('input', () => {
+  if (isCreatingCampaign || !activeCampaignId) return
+  const campaign = getCampaign(workspace, activeCampaignId)
+  if (!campaign || campaign.archived) return
+  updateCampaignHtmlPreview(campaign.id, htmlPreviewInput.value)
+  renderHtmlPreviewPanel({ syncInput: false })
 })
 
 approveVersionButton.addEventListener('click', approveCurrentVersion)

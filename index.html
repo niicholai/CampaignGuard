@@ -1065,8 +1065,10 @@
               Plain-text content checks and audience and suppression gates
               stay in page memory per campaign. Audience gates use the current
               evaluated audience and suppression results; prior review
-              snapshots are historical evidence only. HTML preview and
-              approvals are later milestones.
+              snapshots are historical evidence only. The optional HTML preview
+              is inert and preview-only: the plain-text draft remains the
+              source for preflight, review versions, approvals, and
+              review-summary exports.
             </p>
             <p id="content-preflight-empty" class="muted-message">
               Select a saved campaign to edit content and run preflight checks.
@@ -1208,6 +1210,56 @@
                   id="content-preflight-findings"
                   class="preflight-findings"
                 ></ul>
+              </div>
+              <div id="html-preview-section" class="html-preview-section">
+                <h3>HTML preview (optional, inert)</h3>
+                <p class="preflight-syntax-note muted-message">
+                  Preview-only for pasted HTML, kept in page memory for this
+                  campaign and cleared on reload. The plain-text draft above
+                  remains the source for preflight, review versions, approvals,
+                  and review-summary exports. Supported elements: h1–h4, p, br,
+                  hr, div, blockquote, ul, ol with optional start, li, table,
+                  thead, tbody, tfoot, tr, th, td with optional colspan/rowspan,
+                  caption, strong, b, em, i, u, s, small, code, pre, and span.
+                  Other attributes are ignored. Scripts, styles, forms, buttons,
+                  images, frames, plugins, and embedded content are removed.
+                  Links render as non-navigating text with their http(s)
+                  destination. The preview loads no external resources, and
+                  {{first_name}} / {{first_name|Fallback}} merge tokens render
+                  with a synthetic recipient first name (Alex).
+                </p>
+                <label
+                  class="field-label full-width"
+                  for="html-preview-input"
+                >
+                  Pasted HTML (preview only, not used for preflight or review)
+                </label>
+                <textarea
+                  id="html-preview-input"
+                  name="htmlPreviewInput"
+                  rows="5"
+                  spellcheck="false"
+                ></textarea>
+                <p
+                  id="html-preview-status"
+                  class="muted-message"
+                  role="status"
+                  aria-live="polite"
+                ></p>
+                <div class="html-preview-preview">
+                  <h4>Inert preview output</h4>
+                  <p class="muted-message">
+                    Preview for a synthetic recipient. The plain-text draft is
+                    unchanged.
+                  </p>
+                  <div
+                    id="html-preview-output"
+                    class="html-preview-output"
+                    role="region"
+                    aria-label="Inert HTML preview"
+                    tabindex="0"
+                  ></div>
+                </div>
               </div>
             </div>
           </section>

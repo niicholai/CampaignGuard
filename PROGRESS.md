@@ -994,9 +994,57 @@ All milestones M1–M5 are Done. No open blockers.
 - Keyboard tab traversal of the two new workspace buttons was not separately walked; they reuse existing native button styles.
 - HTML preview remains intentionally outside M25.
 
+## M26 — Safe HTML email preview (Done, local verification)
+
+### Policy decisions recorded before implementation
+
+- **Scope and source of record:** Optional pasted-HTML preview inside the existing **Campaign preflight** panel. The plain-text draft remains the only source for preflight (`evaluateContentPreflight`), review snapshots/versions, simulated approvals, and review-summary exports; the plain-text inputs and content-check behavior are unchanged. The guided sample campaign stays on its plain-text blocker/fix/preflight/approval workflow and starts with an empty HTML preview.
+- **Allowlist:** Formatting elements `strong`, `b`, `em`, `i`, `u`, `s`, `small`, `code`, `pre`, `span`, `br`; layout elements `div`, `p`, `hr`, `h1`–`h4`, `blockquote`, `ul`, `ol` (numeric `start`), `li`, `table`, `thead`, `tbody`, `tfoot`, `tr`, `th`, `td` (numeric `colspan`/`rowspan`), and `caption`. All other elements and attributes are ignored or removed. Comments and doctypes are dropped, and escaped markup remains literal text.
+- **Inertness:** `script`, `style`, `template`, `noscript`, `iframe`, `frame`, `frameset`, `object`, `embed`, `applet`, `svg`, `math`, `textarea`, `select`, `option`, `optgroup`, `title`, `head`, `xmp`, `plaintext` are removed with their contents. Forms, inputs, buttons, images, links, meta refresh, media, and other unsupported/void elements are dropped. `a` elements render as non-navigating `span` text with only a normalized `http(s)` destination displayed; `javascript:`, relative, protocol-relative, and other schemes are not shown. The renderer creates only allowlisted DOM nodes with text nodes and the numeric table/list attributes, so no `href`, `src`, `style`, event-handler, form, script, frame, or external-resource attribute exists in the preview. Inputs over 100,000 characters or with over 5,000 nodes are bounded/rejected.
+- **Synthetic merge preview:** `{{first_name}}` and `{{first_name|Fallback}}` (trimmed, case-insensitive field, first `|`) render with synthetic recipient first name `Alex`; unknown tokens remain literal. The preview is clearly labeled as inert and preview-only with synthetic-recipient wording and a status line reporting removed-element and neutralized-link counts.
+- **Retention and isolation:** `htmlPreview` source is added to the page-memory audience context state keyed by stable campaign ID, restored on campaign switch and cleared on reload. It is not stored in `contentDraft`, review snapshots, approvals, or exports, and editing it does not create a review version.
+- **Test config:** `vite.config.js` now sets `test.include` to `test/**/*.test.js` so the untracked local `.agents/skills/**` test files (missing `bun:test`/`fast-check`) are not collected by `npm test`.
+
+### Changes
+
+- Added `src/html-preview.js` with a DOM-independent tokenizer/tree sanitizer, allowlist constants, entity decoding, synthetic merge substitution, inert link description, size/node caps, and `renderHtmlPreview` DOM renderer using `createElement`/`createTextNode` only.
+- Added optional **HTML preview (optional, inert)** UI in `index.html` inside the campaign preflight panel with allowlist documentation, textarea, status line, and focusable labeled output region; added scoped preview styles in `src/style.css`.
+- Wired per-campaign `htmlPreview` state in `src/contexts.js` and `src/main.js` (`capturePersistentContextState`, `applyPersistentContextState`, `saveCampaignContentState`, input listener, and `renderHtmlPreviewPanel`), leaving plain-text preflight/approval/snapshot/export paths untouched.
+- Added 10 tests in `test/html-preview.test.js` covering allowlisted formatting/layout, removal of scripts/styles/embeds and arbitrary attributes, non-navigating/http(s)-only links, entity handling, synthetic merge replacement, unclosed/mismatched tags, size limits/blank input, and DOM rendering with allowlisted nodes and numeric attributes only; extended `test/contexts.test.js` assertions for `htmlPreview` isolation/defaults.
+- Updated `README.md`, `RETENTION.md`, and `PROGRESS.md` with preview scope, allowlist, inert behavior, synthetic recipient, retention/isolation, and limitations.
+
+### Checks run
+
+- `npm test` — passed: 28 files, 188 tests. (Before adding the Vitest include override, the bare command also collected untracked `.agents/skills/**` tests and failed on missing `bun:test`/`fast-check`; the app test files themselves passed.)
+- `npm run build` — passed; produced `dist/index.html` and hashed CSS/JS assets (37 modules).
+- Browser (Orca built-in browser at `http://localhost:5199/`, dev server):
+  - Created `M26 Preview One` (`campaign-1`) and `M26 Preview Two` (`campaign-2`). In campaign-1 pasted HTML with allowed headings/paragraph/emphasis/lists/blockquote/table/cell colspan/list start, `{{first_name}}` and `{{first_name|Friend}}`, two links (`https://apply.example.test/...` and `https://evil.example/nav`), plus `script`, `style` background URL, `img` with `onerror`, `iframe`, `form`/`input`/`button`, `meta refresh`, and a `div` with inline style/onclick. Status reported `Inert preview rendered for synthetic recipient Alex... 8 unsafe or unsupported elements were removed. 2 links are shown as non-navigating text.` Allowlisted elements rendered (h1/h2/p/strong/em/u/s/small/code/br/hr/blockquote/ul/li/ol/table/thead/tbody/tr/th/td/span/div), tables and `start` rendered, `Bridge for Alex` and `Cell Alex` resolved, and both links showed as text with destinations. DOM inspection found 0 `a`/`href`/`src`/`style`/`onclick`/`script`/`img`/`iframe`/`form`/`meta` nodes; `document.title` stayed `CampaignGuard` and all script/image/button/click sentinel flags were `false`; clicking the inert link left the URL unchanged. Plain-text subject/preview/body remained empty, preflight status stayed not run, and the review version stayed `campaign-1-v1`.
+  - Network capture (started before pasting, stopped after campaign switching) and HAR inspection found no requests to `evil.example`, `apply.example.test`, or any preview URL; only local dev-server/runtime assets and one `data:image/svg+xml` browser icon appeared. Console showed only Vite debug messages.
+  - Campaign-2 had an empty preview on open; pasting `<h1>Second {{first_name}}</h1><ul><li>Beta</li></ul>` rendered `Second AlexBeta`. Switching **Open** back to campaign-1 restored its mixed HTML source and `Bridge for Alex...` output; switching back to campaign-2 restored `Second AlexBeta`, confirming per-campaign isolation.
+  - Reloaded the page: workspace cleared and the campaign list was empty (page-memory preview cleared with it). Loaded the sample campaign: `html-preview-input` was empty, output empty with the no-pasted-HTML status, subject remained `Bridge options for {{first_name}}`, body remained plain text, version `campaign-sample-v1`, and preflight still reported the single `Merge field without fallback · Blocking` finding.
+- Changes remain local uncommitted on `feature/m26-html-preview`, created from updated `origin/main` at M25 merge `7dc551e`; no commit, push, PR, merge, or deployment performed. Pre-existing untracked `.agents/` and `skills-lock.json` were left untouched.
+
+### Follow-up fixes (M26 review)
+
+- **Optional table end tags:** Opening `tr` now closes open `td`/`th`/`tr` entries, opening `td`/`th` closes an open cell, and opening `thead`/`tbody`/`tfoot` closes open cell/row/section entries, so `<table><tr><td>First<tr><td>Second</table>` renders as two sibling rows each with one cell (`First`, `Second`).
+- **Unquoted link trailing slashes:** Self-closing detection now only treats a trailing slash as a tag marker when it starts the attribute text or follows whitespace/closing quote, so `<a href=https://example.test/folder/>Open folder</a>` keeps the slash and renders `Open folder [link: https://example.test/folder/]` as inert text with the label before the destination.
+- **Whole-tree node budget:** Exported `HTML_PREVIEW_MAX_NODES` (5,000) and counted generated link destination spans plus their text nodes against the same budget as parsed nodes; a link whose destination span/text would exceed the cap omits the destination and increments the removed count. The rendered tree never exceeds 5,000 nodes.
+- **Regression tests:** Extended `test/html-preview.test.js` from 10 to 13 tests: optional table end-tag structure, unquoted trailing-slash destination text/order with no attributes or anchors, and a 3,000-link input under the character limit whose rendered tree stops at exactly 5,000 nodes. Inert rendering, per-campaign isolation, and plain-text preflight/approval/export paths were unchanged.
+- **Checks run:** `npm test` — passed: 28 files, 191 tests. `npm run build` — passed; produced `dist/index.html` and hashed CSS/JS assets (37 modules). Changes remain local uncommitted on `feature/m26-html-preview` for re-review; no commit, push, PR, merge, or deployment performed.
+- **Open cell descendants on sibling cell start (M26 re-review):** When `td`/`th` opens, the parser now finds the nearest current `tr`/table boundary and closes any open cell plus its open descendants within that row, so `<table><tr><td><p>First<td>Second</table>` renders two sibling `td` cells containing `First` and `Second` (with the first cell's paragraph closed inside it). Opening `tr` and table sections likewise close cell descendants before closing rows/sections, and nested tables remain intact because boundary search stops at the nearest row/table. Added regression tests for the paragraph-descendant cell case and nested-table preservation (`test/html-preview.test.js` now 15 tests).
+- **Checks run (M26 re-review):** `npm test` — passed: 28 files, 193 tests. `npm run build` — passed (37 modules). Changes remain local uncommitted on `feature/m26-html-preview` for re-review.
+
+### Unverified checks
+
+- The browser walkthrough used the Vite dev server rather than a `dist/` preview; the production build passed.
+- Keyboard tab traversal/focus styling of the new preview textarea and labeled preview region was not separately walked; it reuses existing panel input styling and the global `:focus-visible` treatment.
+- Rendering fidelity in real email clients is out of scope; the preview only claims the documented allowlist and inert behavior.
+- Very large/nested malformed input beyond the unit-tested size/depth/node cap cases was not fuzzed in the browser.
+- The untracked `.agents/`/`skills-lock.json` files remain outside git and were not included in changes.
+
 ## Next action
 
-M25 passed local verification on `feature/m25-campaign-demo` from updated `origin/main`. Draft pull request: https://github.com/niicholai/CampaignGuard/pull/8 (targeting `main`). Wait for GitHub CI and SonarQube review and owner approval before merging or starting the next milestone; leave HTML preview for a separate milestone.
+M26 passed local re-review on `feature/m26-html-preview`. DeepSeek should commit and push the milestone changes and open a ready-for-review PR targeting `main` in `niicholai/CampaignGuard`. Report the PR URL and verify that **CampaignGuard tests and build** and **SonarCloud Code Analysis** pass on the latest commit and the repository workflow squash-merges the PR.
 
 ## Update after each milestone
 

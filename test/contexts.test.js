@@ -46,6 +46,7 @@ describe('Audience context isolation', () => {
         requiredUtmTagsInput: '',
       },
       contentPreflight: null,
+      htmlPreview: '',
       approvalHistory: { nextApprovalNumber: 1, approvals: [] },
       approvalReviewerLabel: '',
     })
@@ -94,6 +95,7 @@ describe('Audience context isolation', () => {
       checks: [],
       summary: { findingCount: 1 },
     }
+    campaign.htmlPreview = '<p>Bridge offer</p>'
     campaign.approvalHistory = {
       nextApprovalNumber: 2,
       approvals: [{ approvalId: 'campaign-1-approval-1', versionId: 'campaign-1-v1' }],
@@ -131,6 +133,7 @@ describe('Audience context isolation', () => {
       requiredUtmTagsInput: '',
     })
     expect(other.contentPreflight).toBeNull()
+    expect(other.htmlPreview).toBe('')
     expect(other.approvalHistory).toEqual({ nextApprovalNumber: 1, approvals: [] })
     expect(other.approvalReviewerLabel).toBe('')
     expect(getContext(store, 'campaign-1')).toMatchObject({
@@ -156,6 +159,7 @@ describe('Audience context isolation', () => {
       contentPreflight: {
         findings: [{ ruleId: 'subject-required' }],
       },
+      htmlPreview: '<p>Bridge offer</p>',
       approvalHistory: {
         nextApprovalNumber: 2,
         approvals: [
@@ -176,6 +180,7 @@ describe('Audience context isolation', () => {
     first.lastAcceptedAudience = { revision: 4 }
     first.contentDraft.subject = 'Changed'
     first.contentPreflight = { findings: [] }
+    first.htmlPreview = '<p>Changed</p>'
     first.requireSuppressionList = true
     first.approvalHistory.approvals.push({ approvalId: 'campaign-1-approval-1' })
     first.approvalReviewerLabel = 'Avery'
@@ -186,6 +191,7 @@ describe('Audience context isolation', () => {
     expect(second.lastAcceptedAudience).toBeNull()
     expect(second.contentDraft.subject).toBe('')
     expect(second.contentPreflight).toBeNull()
+    expect(second.htmlPreview).toBe('')
     expect(second.requireSuppressionList).toBe(false)
     expect(second.approvalHistory).toEqual({ nextApprovalNumber: 1, approvals: [] })
     expect(second.approvalReviewerLabel).toBe('')
